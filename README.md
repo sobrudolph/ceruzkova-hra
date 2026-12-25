@@ -6,7 +6,7 @@
 2. Zimný ostrov: 6 hviezd, 52 mincí a 10 Škráb, pomáha snehuliak. Domov môže letieť s tebou, ale doma sa roztopí.
 3. Doma čaká veľká Škraba s korunou, treba na ňu skočiť 10-krát.
 
-Po každom leveli sa ukáže tabuľka časov. Časy sa ukladajú v zariadení. Spoločná tabuľka pre všetkých: v [Supabase](https://supabase.com) spusti `databaza.sql` a adresu projektu s verejným kľúčom napíš do `src/online.js`.
+Po každom leveli sa ukáže tabuľka časov. Tabuľka je spoločná pre všetkých hráčov ([Supabase](https://supabase.com), `databaza.sql`, nastavenie v `src/online.js`). Bez internetu sa časy uložia v zariadení a pošlú sa neskôr.
 
 Hru spustíš otvorením `index.html`. Ovládanie je vypísané v menu.
 

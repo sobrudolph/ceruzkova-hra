@@ -20,5 +20,6 @@ create index on public.casy (uroven, spolu);
 alter table public.casy enable row level security;
 create policy "citat" on public.casy for select to anon using (true);
 create policy "pridat" on public.casy for insert to anon with check (true);
+revoke all on public.casy from anon, authenticated;
 grant select on public.casy to anon;
 grant insert (id, uroven, meno, l1, l2, l3) on public.casy to anon;
