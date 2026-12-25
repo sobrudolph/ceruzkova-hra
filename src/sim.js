@@ -255,6 +255,8 @@ export class Sim {
       const x = p.x + Math.sin(p.yaw) * o, z = p.z + Math.cos(p.yaw) * o; if (topAt(b, x, z) < p.y + a || b.y - b.h > p.y + h) continue; const n = pen(b, x, z, r); if (!n) continue;
       const ox = p.x, oz = p.z; n[2] = Math.min(n[2], dt * 10); this.bump(n, o > 0); if (this.blocks.some(c => hit(c) && topAt(c, p.x, p.z) - p.y > 0.35)) { p.x = ox; p.z = oz; }
     }
+    // kym sa hrac vo vzduchu tlaci do steny (aj papulou), odraz je stale pripraveny
+    if (!p.on) for (const b of this.blocks) { if (Math.abs(b.x - p.x) > b.w / 2 + 1 || Math.abs(b.z - p.z) > b.d / 2 + 1 || topAt(b, p.x, p.z) < p.y + 0.4 || b.y - b.h > p.y + 1.3) continue; const n = pen(b, p.x, p.z, 0.95); if (!n) continue; const v = p.vx * n[0] + p.vz * n[1]; if (v < 0.5 && (v < -1 || mx * n[0] + mz * n[1] < -0.3)) { p.wall = { x: n[0], z: n[1] }; p.wallT = 0.22; } }
     const vy = p.vy; p.on = false; p.block = null; p.y += wasOn ? -0.02 : vy * dt;
     let top = ground(p.x, p.z), blk = null; const snap = wasOn ? 0.35 : 0;
     for (const b of this.blocks) if (Math.abs(b.x - p.x) < 9 && Math.abs(b.z - p.z) < 9 && hit({ ...b, y: b.y + snap })) { if (vy > 0 && p.y + P.h < b.y - b.h + 0.7) { p.y = b.y - b.h - P.h; p.vy = 0; } else { const tp = topAt(b, p.x, p.z); if (tp > top && tp - p.y < 0.6) { top = tp; blk = b; } } }

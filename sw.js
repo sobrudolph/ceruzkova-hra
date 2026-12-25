@@ -1,5 +1,5 @@
 // Hra na ploche: stranka sa vzdy berie z internetu (najnovsia verzia), bez internetu z pamate.
-const V = '6cb79b107a', CACHE = 'ceruzkova-hra-' + V;
+const V = '245d7f7225', CACHE = 'ceruzkova-hra-' + V;
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll([new Request('./', { cache: 'no-cache' }), 'hra.js?v=' + V, 'manifest.webmanifest', 'ikony/ikona-192.png']))); });
 addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('ceruzkova-hra-') && k !== CACHE) await caches.delete(k); await clients.claim(); })()));
 addEventListener('fetch', e => {
