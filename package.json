@@ -1,0 +1,12 @@
+{
+  "name": "ceruzkova-hra-3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2022 --loader:.glb=binary --outfile=hra.js",
+    "test": "node test/test.js"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

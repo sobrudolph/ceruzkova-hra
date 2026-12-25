@@ -1,0 +1,11 @@
+let ctx, master, muted = false; try { muted = localStorage.getItem('ceruzkaMute') === '1'; } catch {}
+export const isMuted = () => muted;
+export function toggleMute() { muted = !muted; try { localStorage.setItem('ceruzkaMute', muted ? '1' : '0'); } catch {} if (master) master.gain.value = muted ? 0 : 0.35; return muted; }
+export function unlock() { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.35; master.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); }
+function tone(f, d, to = f, type = 'triangle', g = 0.5, at = 0) { if (!ctx) return; const t = ctx.currentTime + at, o = ctx.createOscillator(), a = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a).connect(master); o.start(t); o.stop(t + d); }
+function noise(d, f, g = 0.4, q = 1.2) { if (!ctx) return; const n = ctx.sampleRate * d, b = ctx.createBuffer(1, n, ctx.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = b; l.type = 'bandpass'; l.frequency.value = f; l.Q.value = q; a.gain.value = g; s.connect(l).connect(a).connect(master); s.start(); }
+export function sfx(e) { switch (e.t) {
+  case 'jump': tone(260 + e.n * 90, 0.2, 520 + e.n * 190); break; case 'long': tone(200, 0.35, 620); noise(0.25, 900, 0.3); break; case 'wall': noise(0.08, 500, 0.7); tone(380, 0.18, 760); break;
+  case 'pound': tone(700, 0.2, 300, 'square', 0.15); break; case 'slam': noise(0.25, 160, 1.2); tone(110, 0.2, 40); break; case 'land': if (e.v > 7) noise(0.07, 320, 0.4); break; case 'step': noise(0.05, 2400, 0.16, 0.8); break;
+  case 'coin': tone(990, 0.08, 990, 'triangle', 0.35); tone(1320, 0.25, 1320, 'triangle', 0.35, 0.07); break; case 'star': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.35, f, 'triangle', 0.4, i * 0.1)); break;
+  case 'splash': noise(0.5, 600, 0.8); tone(400, 0.5, 80); break; case 'respawn': tone(330, 0.2, 660); break; } }

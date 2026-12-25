@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Ceruzková hra 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#eeeae2;color:#2a292c;font-family:"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:28px;top:22px;font-size:30px;line-height:1.25;pointer-events:none;text-shadow:0 0 6px #eeeae2,0 0 6px #eeeae2}
+#btns{position:fixed;right:26px;top:22px;display:flex;gap:8px}
+button{font:inherit;color:inherit;background:#f7f4ee;border:2.5px solid #2a292c;border-radius:14px 10px 16px 9px/10px 15px 9px 14px;padding:8px 16px;font-size:18px;cursor:pointer}button:hover{background:#fff}button:focus-visible{outline:3px solid #d9a400}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:34px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 0 8px #eeeae2,0 0 8px #eeeae2}
+.pane{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:4vw;pointer-events:none}.pane[hidden]{display:none}
+.card{pointer-events:auto;background:#f7f4eeee;border:3px solid #2a292c;border-radius:26px 14px 30px 12px/14px 28px 12px 26px;padding:24px 30px;max-width:460px;max-height:92vh;overflow:auto}
+h1{margin:0 0 6px;font-size:42px;line-height:1.05}p{margin:6px 0 14px;font-size:18px}table{border-spacing:0 5px;font-size:16.5px;margin-bottom:16px}td:first-child{padding-right:16px;white-space:nowrap}#start{font-size:26px;padding:10px 34px}
+#touch{display:none}.touch #touch{display:block}.touch .keys{display:none}
+#stick{position:fixed;left:26px;bottom:30px;width:130px;height:130px;border:3px solid #2a292c99;border-radius:50%}#knob{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:#2a292c88}
+.tb{position:fixed;width:84px;height:84px;border-radius:50%;font-size:15px;padding:0;opacity:.85}#tj{right:26px;bottom:40px}#tc{right:122px;bottom:26px;width:72px;height:72px}
+@media(max-height:520px){h1{font-size:28px}.card{padding:14px 20px}p,table{font-size:14px}#hud{font-size:22px}}
+@media(max-width:600px){#hud{top:64px!important}}
+</style></head><body>
+<canvas id="c"></canvas><div id="hud" hidden></div><div id="toast" role="status"></div>
+<div id="btns"><button id="mute" aria-label="Zvuk">zvuk</button><button id="pause" hidden>pauza</button></div>
+<div id="touch"><div id="stick"><div id="knob"></div></div><button class="tb" id="tj">skok</button><button class="tb" id="tc">drep</button></div>
+<div class="pane" id="menu"><div class="card"><h1>Ceruzková hra 3D</h1><p>Skúšobná ukážka. Nájdi <b>5 hviezd</b> kdekoľvek na ostrove.</p>
+<table class="keys"><tr><td>WASD / šípky</td><td>pohyb</td></tr><tr><td>myš</td><td>otáčanie kamery</td></tr><tr><td>medzerník</td><td>skok (3× za sebou v behu = trojskok)</td></tr><tr><td>Shift</td><td>drep, vo vzduchu dupnutie</td></tr><tr><td>beh + Shift + skok</td><td>dlhý skok</td></tr><tr><td>stoj + Shift + skok</td><td>vysoké salto</td></tr><tr><td>skok pri stene</td><td>odraz od steny</td></tr><tr><td>Esc</td><td>pauza (funguje aj gamepad)</td></tr></table>
+<button id="start">Hrať</button></div></div>
+<script src="hra.js"></script></body></html>

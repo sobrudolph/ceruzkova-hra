@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Sim } from './sim.js';
+import { makeWorld, ground, RADIUS, SEA } from './world.js';
+import { initPencil, pencil, Post } from './pencil.js';
+import { loadHero } from './hero.js';
+import { sfx, unlock, toggleMute, isMuted } from './audio.js';
+const $ = id => document.getElementById(id);
+const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; initPencil(R);
+const post = new Post(R), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.3, 260);
+scene.background = new THREE.Color(0.93, 0.915, 0.885);
+scene.add(new THREE.AmbientLight(0xffffff, 1.15)); const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 }); sun.shadow.normalBias = 0.06; scene.add(sun, sun.target);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const add = (g, m, x = 0, y = 0, z = 0, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = sh; scene.add(o); return o; };
+
+// ---- svet ----
+let world = makeWorld(), sim = new Sim(world); const blockM = [], coinM = [], starM = [], boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+{
+  const n = 150, S = RADIUS * 2 + 24, g = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i))); g.computeVertexNormals(); const t = add(g, pencil(0.93, { scale: 0.13 })); t.castShadow = false;
+  const sea = add(new THREE.CircleGeometry(240, 48).rotateX(-Math.PI / 2), pencil(0.62, { scale: 0.07 }), 0, SEA, 0); sea.castShadow = false;
+  for (const b of sim.blocks) { if (b.tree) { blockM.push(null); continue; } const m = new THREE.Group(); const a = new THREE.Mesh(boxG(b.w, b.h, b.d), pencil(b.move ? 0.5 : 0.72)); a.position.y = -b.h / 2; const l = new THREE.Mesh(boxG(b.w + 0.24, 0.32, b.d + 0.24), pencil(b.move ? 0.8 : 0.96)); l.position.y = -0.155; for (const o of [a, l]) { o.castShadow = o.receiveShadow = true; m.add(o); } m.position.set(b.x, b.y, b.z); scene.add(m); blockM.push(m); }
+  for (const t of world.trees) { const k = t.k; add(new THREE.CylinderGeometry(0.28 * k, 0.42 * k, 3.4 * k, 7), pencil(0.42), t.x, t.y + 1.4 * k, t.z); for (const [dx, dy, dz, r] of [[0, 4.1, 0, 1.5], [0.9, 3.5, 0.4, 1.05], [-0.9, 3.6, -0.3, 1.1], [0.1, 3.4, -0.9, 1]]) add(new THREE.IcosahedronGeometry(r * k, 2), pencil(0.66), t.x + dx * k, t.y + dy * k, t.z + dz * k); }
+  // trava, kamene, obrie ceruzky
+  const blade = new THREE.ConeGeometry(0.05, 0.5, 3), tuft = mergeGeometries([0, 1, 2, 3].map(i => blade.clone().translate(0, 0.25, 0).rotateZ((i - 1.5) * 0.3).rotateY(i * 1.7).translate(Math.cos(i * 1.6) * 0.09, 0, Math.sin(i * 1.6) * 0.09))), G = new THREE.InstancedMesh(tuft, pencil(0.45), 650), D = new THREE.Object3D();
+  for (let i = 0; i < 650; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * (RADIUS - 7), x = Math.cos(a) * r, z = Math.sin(a) * r; D.position.set(x, ground(x, z) - 0.03, z); D.rotation.y = rnd() * 6; D.scale.setScalar(sim.blocks.some(b => Math.abs(b.x - x) < b.w / 2 + 0.2 && Math.abs(b.z - z) < b.d / 2 + 0.2) ? 0.001 : 0.7 + rnd() * 0.9); D.updateMatrix(); G.setMatrixAt(i, D.matrix); } G.receiveShadow = true; G.frustumCulled = false; scene.add(G);
+  for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 18 + rnd() * 34, x = Math.cos(a) * r, z = Math.sin(a) * r; if (sim.blocks.some(b => Math.hypot(b.x - x, b.z - z) < 5)) continue; const o = add(new THREE.DodecahedronGeometry(0.3 + rnd() * 0.35, 0), pencil(0.6), x, ground(x, z) + 0.1, z); o.rotation.set(rnd() * 3, rnd() * 3, 0); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.4, r = 82 + rnd() * 25, L = 26 + rnd() * 18, P = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, L, 6), pencil(0.8, { tint: i % 3 ? null : '#d9a400' })), w = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5, 6), pencil(0.95)), t = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.8, 6), pencil(0.12)); b.position.y = L / 2; w.position.y = L + 2.5; t.position.y = L + 4.15; P.add(b, w, t); P.position.set(Math.cos(a) * r, SEA - 4, Math.sin(a) * r); P.rotation.set((rnd() - 0.5) * 0.4, rnd(), (rnd() - 0.5) * 0.4); scene.add(P); }
+}
+const clouds = []; for (let i = 0; i < 9; i++) { const g = new THREE.Group(), a = rnd() * 6.283, r = 45 + rnd() * 60; for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + rnd() * 1.8, 2), pencil(1)); m.position.set((j - 2) * 2.5, rnd() * 1.4 - Math.abs(j - 2) * 0.5, rnd() * 2); m.scale.y = 0.75; g.add(m); } g.position.set(Math.cos(a) * r, 24 + rnd() * 13, Math.sin(a) * r); g.rotation.y = rnd() * 6; scene.add(g); clouds.push(g); }
+const starG = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.36 : 0.8, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.08); })(), coinG = new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18).rotateX(Math.PI / 2), yel = pencil(1, { tint: '#f0b800', local: true, scale: 0.9 });
+for (const s of sim.stars) starM.push(add(starG, yel, s.x, s.y, s.z)); for (const c of sim.coins) coinM.push(add(coinG, yel, c.x, c.y, c.z));
+const blob = add(new THREE.RingGeometry(0.4, 0.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x222226, transparent: true, opacity: 0.75, depthWrite: false }), 0, 0, 0, false);
+// ustrizky tuhy
+const parts = [], PG = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.12), pencil(0.35), 80), PD = new THREE.Object3D(); PG.frustumCulled = false; scene.add(PG);
+const puff = (x, y, z, n, v = 3) => { for (let i = 0; i < n; i++) { if (parts.length >= 80) parts.shift(); const a = Math.random() * 6.283; parts.push({ x, y: y + 0.1, z, vx: Math.cos(a) * v * Math.random(), vy: 1 + Math.random() * v, vz: Math.sin(a) * v * Math.random(), l: 0.6 }); } };
+
+// ---- ovladanie ----
+const keys = {}, press = { j: false, c: false }, look = { x: 0, y: 0, idle: 9 }, touch = { x: 0, y: 0, j: false, c: false }; let state = 'menu', padJ = false, padC = false, padS = false;
+const J = ['Space', 'KeyK'], C = ['ShiftLeft', 'ShiftRight', 'KeyC', 'KeyL'];
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && state !== 'play') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (!e.repeat) { if (J.includes(e.code)) press.j = true; if (C.includes(e.code)) press.c = true; if (e.code === 'Escape' && state === 'play') pause(); } keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const turn = (dx, dy, k) => { look.x -= dx * k; look.y += dy * k; look.idle = 0; };
+let drag = null; $('c').addEventListener('pointerdown', e => { if (state !== 'play') return; if (e.pointerType === 'mouse') lock(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => { if (state !== 'play') return; if (document.pointerLockElement) return turn(e.movementX, e.movementY, 0.0026); if (drag && drag.id === e.pointerId) { turn(e.clientX - drag.x, e.clientY - drag.y, 0.006); drag.x = e.clientX; drag.y = e.clientY; } });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (drag?.id === e.pointerId) drag = null; });
+const lock = () => { try { $('c').requestPointerLock?.()?.catch?.(() => {}); } catch { /* bez zamku mysi funguje tahanie */ } };
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && wasLocked) pause(); wasLocked = !!document.pointerLockElement; }); let wasLocked = false;
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+{ const st = $('stick'), kn = $('knob'); const mv = e => { const b = st.getBoundingClientRect(); let x = (e.clientX - b.left - 65) / 50, y = (e.clientY - b.top - 65) / 50; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } touch.x = x; touch.y = y; kn.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpointermove = e => { if (st.hasPointerCapture(e.pointerId)) mv(e); }; st.onpointerup = st.onpointercancel = () => { touch.x = touch.y = 0; kn.style.transform = ''; };
+  for (const [id, k] of [['tj', 'j'], ['tc', 'c']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); touch[k] = press[k] = true; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { touch[k] = false; }; } }
+function input(dt) {
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touch.y, jump = J.some(k => keys[k]) || touch.j, crouch = C.some(k => keys[k]) || touch.c;
+  if (keys.KeyQ) turn(-dt * 2.2, 0, 1); if (keys.KeyE) turn(dt * 2.2, 0, 1);
+  const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.connected);
+  if (g) { const z = v => Math.abs(v || 0) < 0.18 ? 0 : v, B = i => !!g.buttons[i]?.pressed; x += z(g.axes[0]) + (B(15) - B(14)); y -= z(g.axes[1]) + (B(13) - B(12)); const rx = z(g.axes[2]), ry = z(g.axes[3]); if (rx || ry) turn(rx * dt * 3, ry * dt * 2, 1); const a = B(0) || B(1), c = B(6) || B(7) || B(2); if (a && !padJ) press.j = true; if (c && !padC) press.c = true; padJ = a; padC = c; jump ||= a; crouch ||= c; const s = B(9); if (s && !padS) state === 'play' ? pause() : begin(); else if (a && press.j && state !== 'play') { press.j = false; begin(); } padS = s; }
+  const f = view.yaw, s = Math.sin(f), c = Math.cos(f), r = { mx: s * y - c * x, mz: c * y + s * x, jump, crouch, jumpP: press.j, crouchP: press.c }; press.j = press.c = false; return r;
+}
+
+// ---- kamera okolo postavy ----
+const view = { yaw: Math.PI, pitch: 0.34, dist: 8.5, far: 8.5, off: 0, lift: 0, d: 8.5, x: 0, y: 0, z: 0 };
+function camera(dt, p) {
+  view.yaw += look.x; view.pitch = Math.max(-0.25, Math.min(1.25, view.pitch + look.y)); look.x = look.y = 0; look.idle += dt;
+  if (look.idle > 1.2 && state === 'play') { const sp = Math.hypot(p.vx, p.vz); if (sp > 2) { const a = Math.atan2(Math.sin(p.yaw - view.yaw), Math.cos(p.yaw - view.yaw)); view.yaw += Math.sin(a) * dt * 0.9 * sp / 8; } }
+  const k = 1 - Math.exp(-dt * 14), ky = 1 - Math.exp(-dt * (p.on || p.y < view.y - 1.5 ? 8 : 2.5)); view.x += (p.x - view.x) * k; view.z += (p.z - view.z) * k; view.y += (p.y - view.y) * ky;
+  // ked nieco zavadzia, kamera sa zdvihne nad postavu
+  const ty = view.y + 1.35, clear = (a, yw = view.yaw) => { const sy = Math.sin(yw), cy = Math.cos(yw), h = Math.cos(a), v = Math.sin(a); for (let s = 0.6; s <= view.dist; s += 0.25) { const x = view.x - sy * h * s, y = ty + v * s, z = view.z - cy * h * s, m = Math.min(0.3, s * 0.25); if (y < ground(x, z) + 0.35 || sim.blocks.some(b => !b.tree && Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m && y < b.y + 0.3 && y > b.y - b.h - 0.3)) return Math.max(0.6, s - 0.3); } return view.dist; };
+  let best = 0, bd = -1; for (let e = 0; view.pitch + e <= 1.4; e += 0.12) { const d = clear(view.pitch + e); if (d > bd + 0.4) { bd = d; best = e; } if (d >= Math.min(4.5, view.dist)) break; }
+  if (bd < 4 && look.idle > 0.4) for (let o = 0.3; o < 3.2; o += 0.3) { const l = clear(view.pitch + 0.2, view.yaw + o), r = clear(view.pitch + 0.2, view.yaw - o); if (Math.max(l, r) >= Math.min(4.5, view.dist)) { view.yaw += (l >= r ? 1 : -1) * dt * 2.2; break; } }
+  view.lift += (best - view.lift) * (1 - Math.exp(-dt * 7)); const an = view.pitch + view.lift, far = clear(an), cp = Math.cos(an), dx = -Math.sin(view.yaw) * cp, dy = Math.sin(an), dz = -Math.cos(view.yaw) * cp;
+  view.d += (far - view.d) * (far < view.d ? 1 - Math.exp(-dt * 25) : 1 - Math.exp(-dt * 3)); cam.position.set(view.x + dx * view.d, Math.max(ty + dy * view.d, ground(view.x + dx * view.d, view.z + dz * view.d) + 0.4, SEA + 0.8), view.z + dz * view.d); cam.lookAt(view.x, ty, view.z);
+}
+
+// ---- hra ----
+let hero, last = 0, T = 0, dance = 0, toastT = 0; const say = (t, s = 2.5) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = s; };
+const hud = () => { $('hud').innerHTML = `Hviezdy ${sim.nStars}/${sim.stars.length}<br>Mince ${sim.nCoins}/${sim.coins.length}`; };
+function begin() { if (!hero) return; if (state === 'win') location.reload(); unlock(); state = 'play'; $('menu').hidden = true; $('hud').hidden = $('pause').hidden = false; document.activeElement?.blur(); if (!document.body.classList.contains('touch')) lock(); look.idle = 9; hud(); }
+function pause() { state = 'pause'; $('menu').hidden = false; $('start').textContent = 'Pokračovať'; document.exitPointerLock?.(); }
+$('start').onclick = begin; $('pause').onclick = pause; const mt = () => { $('mute').textContent = isMuted() ? 'zvuk: vyp' : 'zvuk: zap'; }; $('mute').onclick = () => { toggleMute(); mt(); }; mt();
+function events() {
+  for (const e of sim.ev) { sfx(e); if (e.t === 'land' && e.v > 7) puff(e.x, e.y, e.z, 6, 2); if (e.t === 'slam') puff(e.x, e.y, e.z, 20, 5); if (e.t === 'jump' || e.t === 'wall' || e.t === 'long') puff(e.x, e.y, e.z, 5, 2); if (e.t === 'coin') puff(e.x, e.y, e.z, 5, 2.5); if (e.t === 'splash') { puff(e.x, SEA, e.z, 26, 7); say('Čľup!', 1); }
+    if (e.t === 'star') { dance = 1.6; puff(e.x, e.y, e.z, 24, 5); if (sim.nStars === sim.stars.length) { say('Máš všetky hviezdy! Super!', 60); } else say(`Hviezda: ${e.name}`); } }
+  if (sim.ev.length) hud(); sim.ev.length = 0;
+}
+function frame(dt) {
+  T += dt; const p = sim.p, inp = input(dt);
+  if (state === 'play') { const n = Math.ceil(dt * 90); for (let i = 0; i < n; i++) { sim.step(dt / n, dance > 0 && p.on ? {} : { ...inp, jumpP: inp.jumpP && !i, crouchP: inp.crouchP && !i }); } events(); }
+  else if (state === 'menu') { view.yaw = Math.PI + 2.6 + Math.sin(T * 0.25) * 0.35; view.pitch = 0.16; view.dist = 5.2; }
+  if (state === 'play') view.dist = view.far;
+  const off = state === 'menu' && innerWidth > innerHeight ? innerWidth * 0.2 : 0; if (off !== view.off) { view.off = off; off ? cam.setViewOffset(innerWidth, innerHeight, off, 0, innerWidth, innerHeight) : cam.clearViewOffset(); }
+  dance = Math.max(0, dance - (p.on ? dt : 0)); if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
+  sim.blocks.forEach((b, i) => blockM[i]?.position.set(b.x, b.y, b.z));
+  sim.stars.forEach((s, i) => { starM[i].visible = !s.got; starM[i].rotation.y = T * 2; starM[i].position.y = s.y + Math.sin(T * 2 + i) * 0.12; }); sim.coins.forEach((c, i) => { coinM[i].visible = !c.got && cam.position.distanceTo(coinM[i].position) > 4; coinM[i].rotation.y = T * 3 + i; });
+  clouds.forEach((c, i) => { c.position.x += dt * (0.3 + i * 0.05); if (c.position.x > 120) c.position.x = -120; });
+  if (hero) { hero.wrap.visible = !p.dead; hero.wrap.position.set(p.x, p.y, p.z); hero.wrap.rotation.y = p.yaw; if (hero.update(state === 'pause' ? 0 : dt, p, T, dance > 0 && p.on) && state === 'play') sfx({ t: 'step' }); }
+  const f = sim.floor(p.x, p.z, p.y); blob.position.set(p.x, f + 0.04, p.z); blob.visible = !p.on && !p.dead && f > SEA; blob.scale.setScalar(Math.max(0.5, 1.2 - (p.y - f) * 0.08));
+  for (let i = 0; i < 80; i++) { const q = parts[i]; if (q && q.l > 0) { q.l -= dt; q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; PD.position.set(q.x, q.y, q.z); PD.rotation.set(q.l * 9, q.l * 7, 0); PD.scale.setScalar(Math.max(0.01, Math.min(1, q.l * 3))); } else PD.scale.setScalar(0); PD.updateMatrix(); PG.setMatrixAt(i, PD.matrix); } PG.instanceMatrix.needsUpdate = true; while (parts.length && parts[0].l <= 0) parts.shift();
+  camera(dt, p); sun.target.position.set(view.x, view.y, view.z); sun.position.set(view.x + 18, view.y + 36, view.z + 14); post.render(scene, cam, T);
+}
+// Na pomalsom pocitaci sa samo znizi rozlisenie, aby hra ostala plynula.
+let q = 1, slow = 0, cnt = 0;
+function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const pr = Math.min(devicePixelRatio || 1, 1.75) * q; R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 70 : 55; view.off = -1; cam.updateProjectionMatrix(); post.size(w, h, pr); }
+R.setAnimationLoop(t => { const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; frame(dt); if (state === 'play' && dt < 0.05) { slow += dt; if (++cnt === 90) { if (slow / 90 > 0.021 && q > 0.55) { q *= 0.85; size(); } slow = cnt = 0; } } });
+$('start').disabled = true; $('start').textContent = 'Načítavam…';
+addEventListener('resize', size); size();
+view.x = sim.p.x; view.y = sim.p.y; view.z = sim.p.z;
+loadHero().then(h => { hero = h; scene.add(h.wrap); $('start').disabled = false; $('start').textContent = 'Hrať'; }).catch(e => { console.error(e); $('start').textContent = 'Postavu sa nepodarilo načítať'; });
+window.__hra = { sim, view, frame, keys, press, get hero() { return hero; }, get state() { return state; }, R, get q() { return q; } };
