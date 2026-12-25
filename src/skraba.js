@@ -43,6 +43,8 @@ export async function loadSkraba() {
         else if (st === 'scratch') { // predok hore, potom lava a prava packa sekne
           const up = S(k, 0, E.wind * 0.8) * (1 - S(k, E.wind + 0.36, E.dur)); pitch = -0.5 * up; arm = up; hx = 0.25 * up; tail = 1.2; rate = 40; L.hl[0] = L.hr[0] = 0.45 * up; hz = Math.sin(t * 34) * 0.04 * up;
           ['fl', 'fr'].forEach((n, i) => { const h = E.wind + i * 0.24, a = S(k, h - 0.05, h + 0.09); L[n] = [-(2.35 * (1 - a) + 0.75 * a) * up, 1 + 1.25 * up]; if (k > h - 0.02 && k < h + 0.2) { const g = claw[i], f = (k - h + 0.02) / 0.22; g.visible = true; g.position.set(i ? 0.35 : -0.35, 0.95 - f * 0.25, 1.55); g.scale.setScalar((0.75 + f * 0.35) * 1.05); g.children.forEach(a => { a.rotation.x = 0.6 - f * 0.9; a.scale.z = Math.max(0.05, 1.6 * (1 - f)); }); } });
+        } else if (st === 'throw') { // naprah a hod klbkom
+          const q = Math.max(0, k - 0.15) % 0.4 / 0.4, u = S(k, 0, 0.25); pitch = -0.42 * u; arm = u; hx = 0.2 * u; tail = 1.2; rate = 40; L.hl[0] = L.hr[0] = 0.4 * u; L.fl[0] = -0.7 * u; L.fr = [-(2.6 - 1.9 * S(q, 0.75, 1)) * u, 1 + 0.9 * u];
         } else if (st === 'prep') { const q = S(k, 0, 0.2); sy = 1 - 0.3 * q; sw = 1 + 0.12 * q; hx = -0.3 * q; hop = 0; rate = 30; hz = 0; L.fl[0] = L.fr[0] = -0.35 * q; L.hl[0] = L.hr[0] = 0.35 * q; wag = 0.7; // prikrci sa
         } else if (st === 'air') { const u = Math.max(-1, Math.min(1, e.vy / 11)); pitch = -0.45 * u; hop = 0; sy = 1.1; sw = 0.95; hx = 0.2 * u; L.fl[0] = -1 - 0.2 * u; L.fr[0] = -0.8 - 0.2 * u; L.hl[0] = 0.5 + 0.4 * u; L.hr[0] = 0.7 + 0.4 * u; tail = 1.2; // let
         } else if (st === 'land') { sy = 0.72; sw = 1.14; hop = 0; rate = 40; L.fl[0] = L.fr[0] = -0.4; L.hl[0] = L.hr[0] = 0.4;

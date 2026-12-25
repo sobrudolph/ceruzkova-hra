@@ -2,9 +2,9 @@
 import { ground, SEA, RADIUS, ISLES } from './world.js';
 export const P = { speed: 8, r: 0.5, h: 1.7, grav: 30, coyote: 0.1, buffer: 0.13, jumps: [11.5, 13.5, 17.5] };
 // Skraba: sight = kedy ta zbada, leash = ako daleko od domu ta nahana, reach = dosah packy
-export const E = { hp: 5, mad: 2, r: 0.95, top: 1.55, sight: 11, leash: 26, speed: 6, reach: 2.6, wind: 0.42, dur: 1.05 }, HP = 10; // 10 polsrdiecok
+export const E = { hp: 5, mad: 2, r: 0.95, top: 1.55, sight: 11, leash: 26, speed: 6, reach: 2.6, wind: 0.42, dur: 1.05, heart: 0.2 }, HP = 6; // 6 polsrdiecok; heart = z kolkej Skraby vypadne srdiecko (kazda piata)
 // velka Skraba na konci hry: k = kolkokrat je vacsia
-export const BOSS = { hp: 10, mad: 5, k: 1.8, speed: 4.8 };
+export const BOSS = { hp: 10, mad: 9, k: 1.8, speed: 4.8 }; // mad = od kolkych zivotov uhyba pred kazdym skokom
 export const MELT = 4; // kolko sekund sa topi snehuliak
 const hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // telo Skraby: kruhy pozdlz tela [posun dopredu, polomer, vyska]; krokodil: papula a chvost [posun, polomer, od, do]
@@ -21,7 +21,7 @@ export class Sim {
   constructor(w) {
     this.blocks = w.blocks.map(b => ({ ...b, bx: b.x, by: b.y, bz: b.z, dx: 0, dy: 0, dz: 0 }));
     this.stars = w.stars.map(s => ({ ...s })); this.coins = w.coins.map(s => ({ ...s }));
-    this.start = w.start; this.t = 0; this.nStars = 0; this.nCoins = 0; this.ev = []; this.p = { hp: HP, inv: 0, flash: 0 }; this.hearts = []; this.place();
+    this.start = w.start; this.t = 0; this.nStars = 0; this.nCoins = 0; this.ev = []; this.p = { hp: HP, inv: 0, flash: 0 }; this.hearts = []; this.yarns = []; this.place();
     this.enemies = (w.enemies || []).map((e, i) => ({ hx: e.x, hz: e.z, id: i, ice: !!e.ice })); this.enemies.forEach(e => this.home(e));
     this.lvl = 1; this.clock = [0, 0, 0]; this.run = true; // run: cas levelu bezi (pocas letu stoji)
     this.boss = null; this.bossT = 0; // 1 = domov, 2 = zimny ostrov, 3 = navrat a velka Skraba, 4 = koniec
@@ -35,7 +35,7 @@ export class Sim {
   save() { const p = this.p; return { stars: this.stars.map(s => !!s.got), coins: this.coins.map(s => !!s.got), cats: this.enemies.filter(e => !e.boss).map(e => !!e.gone), isle: this.lvl === 2 ? 1 : 0, lvl: this.lvl, rid: this.rid, clock: this.clock, hp: p.hp, boss: this.boss?.hp }; }
   load(s) {
     for (const [k, n] of [['stars', 'nStars'], ['coins', 'nCoins']]) if (s[k].length <= this[k].length) s[k].forEach((g, i) => { if (g) { this[k][i].got = true; this[n]++; } }); s.cats?.forEach((g, i) => { if (g && this.enemies[i]) this.enemies[i].gone = true; });
-    if (s.clock) { this.clock = s.clock.map(Number); this.lvl = Math.min(3, s.lvl); if (s.hp > 0) this.p.hp = s.hp; } this.rid = s.rid; if (this.lvl === 3) this.pal.st = 'gone'; if (s.isle) this.arrive(1); if (s.boss > 0) this.bossHp = s.boss; this.ev.length = 0;
+    if (s.clock) { this.clock = s.clock.map(Number); this.lvl = Math.min(3, s.lvl); if (s.hp > 0) this.p.hp = Math.min(HP, s.hp); } this.rid = s.rid; if (this.lvl === 3) this.pal.st = 'gone'; if (s.isle) this.arrive(1); if (s.boss > 0) this.bossHp = s.boss; this.ev.length = 0;
   }
   iceDone() { return this.stars.every(s => !s.ice || s.got) && this.coins.every(c => !c.ice || c.got); }
   isle(x, z) { return ISLES.findIndex(i => hyp(x - i.x, z - i.z) < i.r + 8); }
@@ -74,7 +74,7 @@ export class Sim {
       if (u >= 1) { b.y = g.y; if (b.st === 'land') this.drop(); else { b.st = 'wait'; b.t = b.pitch = b.sp = b.vy = 0; this.emit('ready'); } }
     } else if (b.st === 'wait' || b.st === 'bye') {
       const d = hyp(p.x - b.x, p.z - b.z), dy = p.y - b.y; if (d > 3.6) b.armed = true;
-      if (b.st === 'wait' && b.armed && !p.dead && d < 1.7 && dy > -1.5 && dy < 3) { b.armed = false; b.asked = true; p.vx = p.vz = 0; this.emit('ask', { isle: b.to }); }
+      if (b.st === 'wait' && b.armed && !p.dead && d < 1.7 && dy > -1.5 && dy < 3) { b.armed = false; p.vx = p.vz = 0; if (b.to) { this.board(); return; } b.asked = true; this.emit('ask', { isle: b.to }); } // z domu sa leti hned, pyta sa len na ceste domov
       else if (!p.dead && dy < 2 && dy > -1.6) { const n = pen({ x: b.x, z: b.z, w: 2.2, round: true }, p.x, p.z, 0.45); if (n) this.bump(n, false); }
     }
     if (b.st === 'fly') {
@@ -92,7 +92,7 @@ export class Sim {
     if (p.mode === 'ride') { p.yaw = b.yaw; p.x = b.x; p.z = b.z; p.y = b.y + 1.5; }
   }
   place() { const s = this.start; Object.assign(this.p, { x: s.x, y: ground(s.x, s.z), z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, on: true, block: null, coy: 0, buf: 0, chain: 0, chainT: 0, mode: 'normal', wall: null, wallT: 0, lock: 0, dead: 0, pound: 0 }); }
-  home(e) { Object.assign(e, { x: e.hx, z: e.hz, y: ground(e.hx, e.hz), yaw: e.id * 2, st: 'idle', t: 0, dg: 0, hp: e.boss ? BOSS.hp : E.hp - (e.ball ? 1 : 0), imm: 0, sp: 0, side: 0, wait: 1, tx: e.hx, tz: e.hz, gone: false, block: null, j: null, drop: false, stuck: 0, think: 0, vy: 0, go: 0 }); }
+  home(e) { Object.assign(e, { x: e.hx, z: e.hz, y: ground(e.hx, e.hz), yaw: e.id * 2, st: 'idle', t: 0, dg: 0, hp: e.boss ? BOSS.hp : E.hp - (e.ball ? 1 : 0), imm: 0, sp: 0, side: 0, wait: 1, tx: e.hx, tz: e.hz, gone: false, block: null, j: null, drop: false, stuck: 0, think: 0, vy: 0, go: 0, tire: 0, cd: 2 }); }
   spawnBoss() { // padne z neba na domovsky ostrov
     const p = this.p, l = hyp(p.x, p.z) || 1, s = this.spot(p.x - p.x / l * 17, p.z - p.z / l * 17, 0, 4.5), e = { hx: s.x, hz: s.z, id: this.enemies.length, ice: false, boss: true, k: BOSS.k }; this.home(e); e.y += 26; e.drop = true; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); if (this.bossHp) e.hp = this.bossHp; this.enemies.push(e); this.boss = e; this.emit('boss', { x: e.x, y: e.y, z: e.z });
   }
@@ -164,21 +164,28 @@ export class Sim {
   foe(e, dt) {
     const p = this.p, go = s => { e.st = s; e.t = 0; }, K = e.k || 1, at = o => ({ x: e.x, y: e.y, z: e.z, id: e.id, big: !!e.boss, ...o }); e.t += dt; e.imm = Math.max(0, e.imm - dt);
     if (e.drop) { let s = null, h = ground(e.x, e.z); for (const b of this.blocks) if (!b.low && over(b, e.x, e.z)) { const t = topAt(b, e.x, e.z); if (t > h && t <= e.y + 0.1) { h = t; s = b; } } e.y -= dt * 13; if (e.y <= h) { e.y = h; e.block = s; e.drop = false; if (e.boss) { go('alert'); this.emit('bossland', at()); } } else if (e.boss) return; }
-    if (e.st === 'dead') { e.sp = 0; if (e.t > 1.1) { e.gone = true; this.emit('poof', at()); this.hearts.push({ x: e.x, y: e.y + 0.9, z: e.z }); if (e.boss) { this.lvl = 4; this.emit('win', { clock: [...this.clock] }); } } return; }
-    const dx = p.x - e.x, dz = p.z - e.z, dy = p.y - e.y, d = hyp(dx, dz), far = hyp(p.x - e.hx, p.z - e.hz), sees = !p.dead && e.boss || !p.dead && d < E.sight && Math.abs(dy) < 8 && far < E.leash;
+    if (e.st === 'dead') { e.sp = 0; if (e.t > 1.1) { e.gone = true; this.emit('poof', at()); if (!e.boss && Math.random() < E.heart) this.hearts.push({ x: e.x, y: e.y + 0.9, z: e.z }); if (e.boss) { this.lvl = 4; this.emit('win', { clock: [...this.clock] }); } } return; }
+    const dx = p.x - e.x, dz = p.z - e.z, dy = p.y - e.y, d = hyp(dx, dz), far = hyp(p.x - e.hx, p.z - e.hz), near = d < E.sight && far < E.leash, sees = !p.dead && (e.boss || (near || e.hunt > 0 && this.isle(p.x, p.z) === (e.ice ? 1 : 0)) && Math.abs(dy) < 8); e.hunt = p.dead ? 0 : Math.max(0, (e.hunt || 0) - dt);
     const fw = dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw), sd = dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw); // je dlhsia ako sirsia
+    // po troch zasahoch (velka uz po prvom) uhne pred kazdym skokom; trafit sa da, len ked potom lape dych
+    const mad = e.hp <= (e.boss ? BOSS.mad : E.mad), above = !p.on && !p.dead && hyp(fw / 1.8, sd / 1.25) < K; e.dg = Math.max(0, e.dg - dt); e.cd -= dt;
+    if (mad && !p.on && !p.dead && !['pant', 'dodge', 'air', 'dead'].includes(e.st) && dy > 0.7 && (above && p.vy < 0 && dy < E.top * K + 0.25 - p.vy * 0.2 || e.dg <= 0 && d < 3.6 * K && p.vy < 5 && ['chase', 'scratch', 'back', 'alert', 'throw'].includes(e.st))) {
+      if (!(e.tire > 0)) e.tire = e.boss ? e.hp <= 3 ? 3 : e.hp <= 6 ? 2 : 1 : 1; [e.dx, e.dz] = this.aside(e, dx, dz, d); e.dg = e.boss ? 1.6 : 3.2; e.led = false; go('dodge'); this.emit('dodge', at()); return; }
     // skok na chrbat
-    if (!p.on && !p.dead && p.vy < 0 && e.imm <= 0 && hyp(fw / 1.8, sd / 1.25) < K && dy > (e.boss ? 1.35 : 0.75) && dy < E.top * K + 0.25) {
-      e.hp--; e.imm = 0.45; p.vy = 12.5; p.mode = 'normal'; p.cut = false; p.chain = 0; p.pound = 0; p.inv = Math.max(p.inv, 0.5); p.y = e.y + E.top * K; if (e.boss && e.hp % 3 === 0 && e.hp) this.hearts.push({ x: p.x - Math.sin(e.yaw) * 5, y: ground(p.x - Math.sin(e.yaw) * 5, p.z - Math.cos(e.yaw) * 5) + 0.9, z: p.z - Math.cos(e.yaw) * 5 }); if (e.st === 'air') { e.drop = true; e.block = null; }
-      go(e.hp > 0 ? 'stun' : 'dead'); this.emit(e.hp > 0 ? 'stomp' : 'kill', at({ hp: e.hp })); return;
+    if ((!mad || e.st === 'pant') && !p.on && !p.dead && p.vy < 0 && e.imm <= 0 && hyp(fw / 1.8, sd / 1.25) < K && dy > (e.boss ? 1.35 : 0.75) && dy < E.top * K + 0.25) {
+      e.hp--; e.imm = 0.45; p.vy = 12.5; p.mode = 'normal'; p.cut = false; p.chain = 0; p.pound = 0; p.inv = Math.max(p.inv, 0.5); p.y = e.y + E.top * K; if (e.boss && (e.hp === 6 || e.hp === 3)) this.hearts.push({ x: p.x - Math.sin(e.yaw) * 5, y: ground(p.x - Math.sin(e.yaw) * 5, p.z - Math.cos(e.yaw) * 5) + 0.9, z: p.z - Math.cos(e.yaw) * 5 }); if (e.st === 'air') { e.drop = true; e.block = null; }
+      e.dg = e.tire = 0; go(e.hp > 0 ? 'stun' : 'dead'); this.emit(e.hp > 0 ? 'stomp' : 'kill', at({ hp: e.hp })); return;
     }
-    // po troch zasahoch uz uhyba: raz odskoci nabok, potom chvilu lape dych a vtedy sa na nu da skocit
-    const mad = e.hp <= (e.boss ? BOSS.mad : E.mad); e.dg = Math.max(0, e.dg - dt);
-    if (mad && !p.on && !p.dead && e.dg <= 0 && d < 3.6 * K && dy > 0.7 && p.vy < 5 && ['chase', 'scratch', 'back', 'alert'].includes(e.st)) { const l = d || 1, s = (p.vx * dz - p.vz * dx) > 0 ? 1 : -1; e.dx = s * -dz / l; e.dz = s * dx / l; e.dg = 3.2; go('dodge'); this.emit('dodge', at()); }
+    if (p.on && (e.st === 'dodge' || e.st === 'guard')) e.led = true; // krokodil uz dopadol
     const angry = e.boss ? Math.min(7, BOSS.speed + (BOSS.hp - e.hp) * 0.25) : Math.min(7.2, E.speed + (E.hp - e.hp) * 0.35), turn = (a, k) => { e.yaw += wrap(a - e.yaw) * Math.min(1, dt * k); };
     if (e.st === 'stun') { e.sp = 0; if (e.t > (mad ? 0.75 : 1.1)) go(sees ? 'chase' : 'back'); }
-    else if (e.st === 'dodge') { e.sp = 0; this.slide(e, e.dx, e.dz, 10.5 * dt); if (e.t > 0.36) go('pant'); }
-    else if (e.st === 'pant') { e.sp = 0; turn(Math.atan2(dx, dz), 4); if (e.t > 1.1) go(sees ? 'chase' : 'back'); }
+    else if (e.st === 'dodge') { e.sp = 0; this.slide(e, e.dx, e.dz, 10.5 * dt); if (e.t > 0.36) go('guard'); }
+    else if (e.st === 'guard') { // kym je krokodil vo vzduchu, striehne a uhne znova; tym istym skokom ju netrafi. Velka uhne aj pred dalsimi skokmi, kym sa unavi.
+      e.sp = 0; turn(Math.atan2(dx, dz), 8); if (e.led || p.dead || e.t > 2.5) { if (--e.tire > 0) { e.dg = 0; go('chase'); } else go('pant'); } }
+    else if (e.st === 'pant') { e.sp = 0; turn(Math.atan2(dx, dz), 4); if (e.t > (e.boss ? 0.95 + e.hp * 0.03 : 1.1)) go(sees ? 'chase' : 'back'); }
+    else if (e.st === 'throw') { // za kazde tri vzate zivoty ma velka Skraba jedno klbko vlny navyse
+      const N = this.wool(e); e.sp = 0; turn(Math.atan2(dx, dz), 8); if (e.n < N && e.t > 0.55 + e.n * 0.4) { e.n++; this.toss(e); } if (e.t > 0.5 + N * 0.4) { e.cd = 5.2 - N * 0.7; go('chase'); }
+    }
     else if (e.st === 'alert') { e.sp = 0; turn(Math.atan2(dx, dz), 10); if (e.t > 0.55) go('chase'); }
     else if (e.st === 'prep') { // prikrci sa a skoci
       e.sp = 0; turn(e.face, 16); if (e.t > 0.32) { const w = this.plan(e, ...e.jT); if (w?.j && !this.taken(e, w.j)) { e.j = w.j; e.vy = w.j.vy; e.yaw = w.j.yaw; e.block = null; go('air'); this.emit('leap', at()); } else { e.think = 0.4; go(p.dead ? 'back' : 'chase'); } }
@@ -187,21 +194,38 @@ export class Sim {
       if (e.t >= j.T) { e.block = j.to; e.x = j.x1; e.y = j.y1; e.z = j.z1; e.sp = 0; e.think = 0; go('land'); this.emit('catland', at()); }
     } else if (e.st === 'land') { if (e.t > 0.22) go(sees ? 'chase' : 'back'); }
     else if (e.st === 'chase') {
-      if (p.dead || !e.boss && (d > E.sight * 1.7 || far > E.leash + 4)) { go('back'); return; }
+      if (p.dead || !e.boss && !(e.hunt > 0) && (d > E.sight * 1.7 || far > E.leash + 4)) { go('back'); return; }
       if (d < (E.reach - 0.25) * (e.boss ? 1.5 : 1) && Math.abs(dy) < 1.4 * K) { go('scratch'); e.n = 0; this.emit('scratch', at()); return; }
-      const w = e.boss ? null : this.hop(e, p.sup, p.x, p.z, dt); if (w === true) return; const x = w ? w.x - e.x : dx, z = w ? w.z - e.z : dz, near = hyp(x, z) < (w ? 0.3 : 1.2 * K); this.walk(e, near ? 0 : x, near ? 0 : z, angry, dt);
+      if (e.boss && e.cd <= 0 && d > 4 && d < 45 && this.wool(e)) { e.n = 0; go('throw'); this.emit('windup', at()); return; }
+      const w = e.boss ? null : this.hop(e, p.sup, p.x, p.z, dt); if (w === true) return; const o = !w && e.pal2 && !e.pal2.gone && e.pal2.st !== 'dead' && d > 4 ? Math.min(5, d * 0.5) / d * e.flank : 0, x = w ? w.x - e.x : dx - dz * o, z = w ? w.z - e.z : dz + dx * o, /* dvojica ide kazda z inej strany */ near = hyp(x, z) < (w ? 0.3 : 1.2 * K); this.walk(e, near ? 0 : x, near ? 0 : z, angry, dt);
     } else if (e.st === 'scratch') { // naprah a potom lava a prava packa
       e.sp *= Math.exp(-dt * 10); if (e.t < E.wind) turn(Math.atan2(dx, dz), 7);
       for (const [i, T] of [E.wind, E.wind + 0.24].entries()) if (e.n === i && e.t >= T) { e.n++; this.emit('claw', at({ n: i })); if (d < (E.reach + 0.2) * (e.boss ? 1.5 : 1) && Math.abs(dy) < 1.4 * K && Math.abs(wrap(Math.atan2(dx, dz) - e.yaw)) < 1.1) this.hurt(e.boss ? 2 : 1, e.x, e.z); }
       if (e.t > E.dur) go('chase');
     } else {
-      if (sees) { go('alert'); this.emit('alert', at()); return; }
+      if (sees && (e.boss || this.pack(e).length < 2)) { go('alert'); this.emit('alert', at()); if (!e.boss) this.call(e); return; } // naraz idu najviac dve
       if (e.block) { e.st = 'back'; if (this.hop(e, null, e.hx, e.hz, dt) !== true) e.sp = 0; return; }
       if (e.st === 'back' && hyp(e.hx - e.x, e.hz - e.z) < 2) { go('idle'); if (!e.boss) e.hp = E.hp - (e.ball ? 1 : 0); e.wait = 1; }
       if (e.st === 'back') this.walk(e, e.hx - e.x, e.hz - e.z, 3.5, dt);
       else if (e.wait > 0) { e.wait -= dt; e.sp = 0; if (e.wait <= 0) { const a = Math.random() * 6.283, r = 1 + Math.random() * 5; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; e.t = 0; } }
       else if (hyp(e.tx - e.x, e.tz - e.z) < 0.6 || e.t > 6) e.wait = 1 + Math.random() * 2; else this.walk(e, e.tx - e.x, e.tz - e.z, 1.7, dt);
     }
+  }
+  pack(e) { return this.enemies.filter(f => f !== e && !f.gone && !f.boss && f.ice === e.ice && !['idle', 'back', 'dead'].includes(f.st)); }
+  call(e) { // Skraba si zavola na pomoc najblizsiu volnu a idu na krokodila spolu
+    if (e.hunt > 0 || this.pack(e).length) return; let f = null, D = 32; for (const q of this.enemies) if (q !== e && !q.gone && !q.boss && !q.ice === !e.ice && ['idle', 'back'].includes(q.st) && !q.block) { const l = hyp(q.x - e.x, q.z - e.z); if (l < D) { D = l; f = q; } } if (!f) return;
+    f.st = 'alert'; f.t = 0; f.hunt = 14; f.pal2 = e; e.pal2 = f; e.flank = 1; f.flank = -1; this.emit('call', { x: f.x, y: f.y, z: f.z, id: f.id });
+  }
+  wool(e) { return Math.floor((BOSS.hp - e.hp) / 3); }
+  aside(e, dx, dz, d) { // kam uhnut: nabok alebo dozadu, tam kde je najviac miesta
+    const p = this.p, l = d || 1, s = (p.vx * dz - p.vz * dx) > 0 ? 1 : -1, I = ISLES[e.ice ? 1 : 0]; let best = null, B = -1;
+    for (const [x, z] of [[-dz * s, dx * s], [dz * s, -dx * s], [-dx, -dz]]) { let m = 0; for (let r = 0.6; r < 3.9; r += 0.6) { const X = e.x + x / l * r, Z = e.z + z / l * r; if (e.block ? !over(e.block, X, Z, -0.5) : hyp(X - I.x, Z - I.z) > I.r - 8 || this.bad(e, X, e.y, Z)) break; m = r; } if (m > B + 0.1) { B = m; best = [x / l, z / l]; } } return best;
+  }
+  toss(e) { const p = this.p, x = e.x + Math.sin(e.yaw) * 2, z = e.z + Math.cos(e.yaw) * 2, y = e.y + 2.4, d = hyp(p.x - x, p.z - z), T = Math.max(0.4, Math.min(2, d / 14)), k = T * 0.4; this.yarns.push({ x, y, z, vx: (p.x + p.vx * k - x) / T, vz: (p.z + p.vz * k - z) / T, vy: (p.y + 0.8 - y) / T + 8 * T, t: 0 }); this.emit('yarn', { x, y, z }); }
+  wools(dt) { // letiace klbka: trafene berie pol srdiecka
+    const p = this.p; if (!this.yarns.length) return; if (p.dead || this.boss?.st === 'dead') { this.yarns.length = 0; return; }
+    for (const q of this.yarns) { q.t += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.vy -= 16 * dt; q.y += q.vy * dt; if (hyp(q.x - p.x, q.y - p.y - 0.8, q.z - p.z) < 1 && this.hurt(1, q.x - q.vx, q.z - q.vz)) q.end = true; else if (q.t > 5 || q.y < ground(q.x, q.z) + 0.3 || this.blocks.some(b => over(b, q.x, q.z, 0.2) && q.y < topAt(b, q.x, q.z) + 0.2 && q.y > b.y - b.h)) q.end = true; if (q.end) this.emit('yarnend', { x: q.x, y: q.y, z: q.z }); }
+    this.yarns = this.yarns.filter(q => !q.end);
   }
   // ---- snehuliak: pride, ked su zimne hviezdy a mince hotove, chodi za hracom a do kazdej Skraby hodi jednu gulu. Doma sa roztopi. ----
   mate(dt) {
@@ -230,7 +254,7 @@ export class Sim {
     const p = this.p; this.t += dt; if (this.run && this.lvl < 4 && this.boss?.st !== 'dead') this.clock[this.lvl - 1] += dt;
     if (this.lvl === 3 && !this.boss && !p.dead && p.on && p.mode !== 'ride' && this.isle(p.x, p.z) === 0 && this.pal.st !== 'warm' && this.pal.st !== 'melt' && (this.bossT += dt) > 3) this.spawnBoss();
     for (const b of this.blocks) if (b.move) { const k = Math.sin(this.t * 2 * Math.PI / b.move.per), x = b.bx + b.move.x * k, y = b.by + b.move.y * k, z = b.bz + b.move.z * k; b.dx = x - b.x; b.dy = y - b.y; b.dz = z - b.z; b.x = x; b.y = y; b.z = z; }
-    this.foes(dt); this.mate(dt); this.dove(dt, inp); if (p.mode === 'ride') { p.dead = 0; return; }
+    this.foes(dt); this.wools(dt); this.mate(dt); this.dove(dt, inp); if (p.mode === 'ride') { p.dead = 0; return; }
     if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) { if (p.hp <= 0) { p.hp = HP; for (const e of this.enemies) if (!e.gone && !e.boss) this.home(e); } p.inv = p.flash = 1.5; this.place(); this.emit('respawn'); } return; }
     if (p.on && p.block) { p.x += p.block.dx; p.z += p.block.dz; p.y = topAt(p.block, p.x, p.z); }
     if (p.on) p.sup = p.block;
