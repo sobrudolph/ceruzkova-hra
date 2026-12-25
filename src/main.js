@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sim } from './sim.js';
 import { makeWorld, ground, RADIUS, SEA } from './world.js';
-import { initPencil, pencil, Post } from './pencil.js';
+import { uni, initPencil, pencil, Post } from './pencil.js';
 import { loadHero } from './hero.js';
 import { loadSkraba } from './skraba.js';
 import { app } from './app.js';
@@ -20,13 +20,13 @@ const add = (g, m, x = 0, y = 0, z = 0, sh = true) => { const o = new THREE.Mesh
 let world = makeWorld(), sim = new Sim(world); const blockM = [], coinM = [], starM = [], boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 {
   const n = 150, S = RADIUS * 2 + 24, g = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i))); g.computeVertexNormals(); const t = add(g, pencil(0.93, { scale: 0.13 })); t.castShadow = false;
-  const sea = add(new THREE.CircleGeometry(240, 48).rotateX(-Math.PI / 2), pencil(0.62, { scale: 0.07 }), 0, SEA, 0); sea.castShadow = false;
+  const sea = add(new THREE.RingGeometry(46, 240, 200, 90).rotateX(-Math.PI / 2), pencil(0.7, { scale: 0.09, wave: true }), 0, SEA, 0); sea.castShadow = false;
   for (const b of sim.blocks) { if (b.tree) { blockM.push(null); continue; } const m = new THREE.Group(); const a = new THREE.Mesh(boxG(b.w, b.h, b.d), pencil(b.move ? 0.5 : 0.72)); a.position.y = -b.h / 2; const l = new THREE.Mesh(boxG(b.w + 0.24, 0.32, b.d + 0.24), pencil(b.move ? 0.8 : 0.96)); l.position.y = -0.155; for (const o of [a, l]) { o.castShadow = o.receiveShadow = true; m.add(o); } m.position.set(b.x, b.y, b.z); scene.add(m); blockM.push(m); }
   for (const t of world.trees) { const k = t.k; add(new THREE.CylinderGeometry(0.28 * k, 0.42 * k, 3.4 * k, 7), pencil(0.42), t.x, t.y + 1.4 * k, t.z); for (const [dx, dy, dz, r] of [[0, 4.1, 0, 1.5], [0.9, 3.5, 0.4, 1.05], [-0.9, 3.6, -0.3, 1.1], [0.1, 3.4, -0.9, 1]]) add(new THREE.IcosahedronGeometry(r * k, 2), pencil(0.66), t.x + dx * k, t.y + dy * k, t.z + dz * k); }
   // trava, kamene, obrie ceruzky
   const blade = new THREE.ConeGeometry(0.05, 0.5, 3), tuft = mergeGeometries([0, 1, 2, 3].map(i => blade.clone().translate(0, 0.25, 0).rotateZ((i - 1.5) * 0.3).rotateY(i * 1.7).translate(Math.cos(i * 1.6) * 0.09, 0, Math.sin(i * 1.6) * 0.09))), G = new THREE.InstancedMesh(tuft, pencil(0.45), 650), D = new THREE.Object3D();
   for (let i = 0; i < 650; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * (RADIUS - 7), x = Math.cos(a) * r, z = Math.sin(a) * r; D.position.set(x, ground(x, z) - 0.03, z); D.rotation.y = rnd() * 6; D.scale.setScalar(sim.blocks.some(b => Math.abs(b.x - x) < b.w / 2 + 0.2 && Math.abs(b.z - z) < b.d / 2 + 0.2) ? 0.001 : 0.7 + rnd() * 0.9); D.updateMatrix(); G.setMatrixAt(i, D.matrix); } G.receiveShadow = true; G.frustumCulled = false; scene.add(G);
-  for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 18 + rnd() * 34, x = Math.cos(a) * r, z = Math.sin(a) * r; if (sim.blocks.some(b => Math.hypot(b.x - x, b.z - z) < 5)) continue; const o = add(new THREE.DodecahedronGeometry(0.3 + rnd() * 0.35, 0), pencil(0.6), x, ground(x, z) + 0.1, z); o.rotation.set(rnd() * 3, rnd() * 3, 0); }
+  for (const k of world.rocks) { const o = add(new THREE.DodecahedronGeometry(k.s, 0), pencil(0.6), k.x, k.y + 0.1, k.z); o.rotation.set(k.a, k.a * 1.7, 0); }
   for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.4, r = 82 + rnd() * 25, L = 26 + rnd() * 18, P = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, L, 6), pencil(0.8, { tint: i % 3 ? null : '#d9a400' })), w = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5, 6), pencil(0.95)), t = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.8, 6), pencil(0.12)); b.position.y = L / 2; w.position.y = L + 2.5; t.position.y = L + 4.15; P.add(b, w, t); P.position.set(Math.cos(a) * r, SEA - 4, Math.sin(a) * r); P.rotation.set((rnd() - 0.5) * 0.4, rnd(), (rnd() - 0.5) * 0.4); scene.add(P); }
 }
 const clouds = []; for (let i = 0; i < 9; i++) { const g = new THREE.Group(), a = rnd() * 6.283, r = 45 + rnd() * 60; for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + rnd() * 1.8, 2), pencil(1)); m.position.set((j - 2) * 2.5, rnd() * 1.4 - Math.abs(j - 2) * 0.5, rnd() * 2); m.scale.y = 0.75; g.add(m); } g.position.set(Math.cos(a) * r, 24 + rnd() * 13, Math.sin(a) * r); g.rotation.y = rnd() * 6; scene.add(g); clouds.push(g); }
@@ -94,13 +94,13 @@ function pause() { state = 'pause'; freeTouch(); $('menu').hidden = false; $('st
 $('start').onclick = begin; $('pause').onclick = pause; const mt = () => { $('mute').textContent = isMuted() ? 'zvuk: vyp' : 'zvuk: zap'; }; $('mute').onclick = () => { toggleMute(); mt(); }; mt();
 function events() {
   for (const e of sim.ev) { e.g = Math.max(0, 1 - Math.hypot(e.x - sim.p.x, e.z - sim.p.z) / 26); sfx(e);
-    if (e.t === 'alert' && !met) { met = true; say('Pozor, Škraba! Skoč jej 3× na chrbát.', 3.5); } if (e.t === 'stomp') { puff(e.x, e.y + 1.4, e.z, 12, 4); say(e.hp > 1 ? `Ešte ${e.hp}×!` : 'Ešte raz!', 1.2); } if (e.t === 'kill') { puff(e.x, e.y + 1, e.z, 20, 5); say('Škraba je porazená!', 2); } if (e.t === 'poof') puff(e.x, e.y + 0.4, e.z, 22, 4);
+    if (e.t === 'alert' && !met) { met = true; say('Pozor, Škraba! Skoč jej 3× na chrbát.', 3.5); } if (e.t === 'stomp') { puff(e.x, e.y + 1.4, e.z, 12, 4); say(e.hp > 1 ? `Ešte ${e.hp}×!` : 'Ešte raz!', 1.2); } if (e.t === 'kill') { puff(e.x, e.y + 1, e.z, 20, 5); say('Škraba je porazená!', 2); } if (e.t === 'catland') puff(e.x, e.y, e.z, 8, 2.5); if (e.t === 'poof') puff(e.x, e.y + 0.4, e.z, 22, 4);
     if (e.t === 'hurt') { puff(e.x, e.y + 0.9, e.z, 10, 4); shake = 0.35; } if (e.t === 'heal') { puff(e.x, e.y, e.z, 12, 3); say('Srdiečko!', 1); } if (e.t === 'die') { shake = 0.5; say('Došli ti srdiečka. Skús znova!', 2.2); } if (e.t === 'land' && e.v > 7) puff(e.x, e.y, e.z, 6, 2); if (e.t === 'slam') puff(e.x, e.y, e.z, 20, 5); if (e.t === 'jump' || e.t === 'wall' || e.t === 'long') puff(e.x, e.y, e.z, 5, 2); if (e.t === 'coin') puff(e.x, e.y, e.z, 5, 2.5); if (e.t === 'splash') { puff(e.x, SEA, e.z, 26, 7); say('Čľup!', 1); }
     if (e.t === 'star') { dance = 1.6; puff(e.x, e.y, e.z, 24, 5); if (sim.nStars === sim.stars.length) { say('Máš všetky hviezdy! Super!', 60); } else say(`Hviezda: ${e.name}`); } }
   if (sim.ev.length) hud(); sim.ev.length = 0;
 }
 function frame(dt) {
-  T += dt; const p = sim.p, inp = input(dt);
+  T += dt; uni.uTime.value = T; const p = sim.p, inp = input(dt);
   if (state === 'play') { const n = Math.ceil(dt * 90); for (let i = 0; i < n; i++) { sim.step(dt / n, dance > 0 && p.on ? {} : { ...inp, jumpP: inp.jumpP && !i, crouchP: inp.crouchP && !i }); } events(); }
   else if (state === 'menu') { view.yaw = Math.PI + 2.6 + Math.sin(T * 0.25) * 0.35; view.pitch = 0.16; view.dist = 5.2; }
   if (state === 'play') view.dist = view.far;

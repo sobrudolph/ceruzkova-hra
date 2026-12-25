@@ -15,4 +15,5 @@ export function sfx(e) { switch (e.t) {
   case 'alert': cat('utok', e.g); break; case 'scratch': cat('utok', e.g, 1.12, 0.6, 1); break; case 'claw': noise(0.13, 3200, 0.55 * e.g, 0.7); noise(0.09, 1300, 0.5 * e.g); break;
   case 'stomp': noise(0.12, 220, 1); tone(240, 0.22, 620); cat('au', e.g); break; case 'kill': noise(0.2, 180, 1.2); tone(300, 0.3, 80); cat('au', e.g, 0.72); break; case 'poof': noise(0.35, 700, 0.5); tone(660, 0.3, 1320, 'triangle', 0.3); break;
   case 'hurt': tone(420, 0.25, 150, 'square', 0.18); noise(0.1, 700, 0.6); break; case 'die': [440, 370, 311, 220].forEach((f, i) => tone(f, 0.3, f * 0.94, 'triangle', 0.4, i * 0.16)); break; case 'heal': tone(523, 0.15, 659, 'triangle', 0.4); tone(784, 0.3, 1047, 'triangle', 0.4, 0.12); break;
+  case 'leap': tone(180, 0.22, 420, 'triangle', 0.3 * e.g); noise(0.12, 1500, 0.35 * e.g); break; case 'catland': noise(0.12, 200, 0.9 * e.g); break;
   case 'splash': noise(0.5, 600, 0.8); tone(400, 0.5, 80); break; case 'respawn': tone(330, 0.2, 660); break; } }

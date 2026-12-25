@@ -22,7 +22,8 @@ export function makeWorld() {
   b(-8, 3, 28, 4, 4, 5); b(-8, 1.7, 23, 4, 4, 4); b(3, 3, 28, 4, 4, 5);
   const trees = [];
   for (const [x, z, k] of [[9, 9, 1], [-9, 14, 1.2], [-22, 4, 1], [30, 6, 1.3], [36, -6, 1], [5, -24, 1.1], [-6, -34, 1], [25, 34, 1.2], [-20, 36, 1.1], [-42, 6, 1], [-40, -14, 1.2], [12, -42, 1], [-5, 42, 1], [42, 14, 1], [8, -16, 0.9]]) {
-    const y = ground(x, z); trees.push({ x, y, z, k }); blocks.push({ x, y: y + 3 * k, z, w: 0.8 * k, d: 0.8 * k, h: 3 * k + 1, tree: true });
+    const y = ground(x, z); trees.push({ x, y, z, k }); const o = { x, z, tree: true, round: true }; // kmen a koruna su pevne
+    blocks.push({ ...o, y: y + 3 * k, w: 0.8 * k, d: 0.8 * k, h: 3 * k + 1, low: true }, { ...o, y: y + 5.5 * k, w: 3.6 * k, d: 3.6 * k, h: 3 * k, dome: 1.6 * k });
   }
   const top = (x, z) => ground(x, z) + 1.1;
   const stars = [
@@ -35,5 +36,10 @@ export function makeWorld() {
   for (let i = 0; i < 6; i++) c(-14 - i * 3, 8 + i * 1.8);
   for (const k of blocks.slice(0, 4)) coins.push({ x: k.x, y: k.y + 0.8, z: k.z });
   const enemies = [{ x: 20, z: 8 }, { x: -21, z: 14 }, { x: 9, z: -33 }]; // kde byvaju Skraby
-  return { blocks, trees, stars, coins, enemies, start: { x: 0, z: 10, yaw: Math.PI } };
+  // kamene (pevne)
+  const rocks = []; let sd = 4711; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 60 && rocks.length < 14; i++) { const a = rnd() * 6.283, r = 16 + rnd() * 34, s = 0.35 + rnd() * 0.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (blocks.some(b => Math.hypot(b.x - x, b.z - z) < 5) || enemies.some(e => Math.hypot(e.x - x, e.z - z) < 5) || coins.some(c => Math.hypot(c.x - x, c.z - z) < 1.8) || stars.some(c => Math.hypot(c.x - x, c.z - z) < 4)) continue;
+    const y = ground(x, z); rocks.push({ x, y, z, s, a: rnd() * 6 }); blocks.push({ x, z, y: y + 0.1 + s * 0.8, w: s * 1.75, d: s * 1.75, h: s * 0.8 + 1, tree: true, round: true, low: true }); }
+  return { blocks, rocks, trees, stars, coins, enemies, start: { x: 0, z: 10, yaw: Math.PI } };
 }
