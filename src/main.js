@@ -4,6 +4,7 @@ import { Sim } from './sim.js';
 import { makeWorld, ground, RADIUS, SEA } from './world.js';
 import { initPencil, pencil, Post } from './pencil.js';
 import { loadHero } from './hero.js';
+import { loadSkraba } from './skraba.js';
 import { app } from './app.js';
 import { sfx, unlock, toggleMute, isMuted } from './audio.js';
 const $ = id => document.getElementById(id);
@@ -31,6 +32,7 @@ let world = makeWorld(), sim = new Sim(world); const blockM = [], coinM = [], st
 const clouds = []; for (let i = 0; i < 9; i++) { const g = new THREE.Group(), a = rnd() * 6.283, r = 45 + rnd() * 60; for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + rnd() * 1.8, 2), pencil(1)); m.position.set((j - 2) * 2.5, rnd() * 1.4 - Math.abs(j - 2) * 0.5, rnd() * 2); m.scale.y = 0.75; g.add(m); } g.position.set(Math.cos(a) * r, 24 + rnd() * 13, Math.sin(a) * r); g.rotation.y = rnd() * 6; scene.add(g); clouds.push(g); }
 const starG = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.36 : 0.8, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.08); })(), coinG = new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18).rotateX(Math.PI / 2), yel = pencil(1, { tint: '#f0b800', local: true, scale: 0.9 });
 for (const s of sim.stars) starM.push(add(starG, yel, s.x, s.y, s.z)); for (const c of sim.coins) coinM.push(add(coinG, yel, c.x, c.y, c.z));
+const heartG = (() => { const s = new THREE.Shape(); s.moveTo(0, -0.6); s.bezierCurveTo(-0.95, 0.05, -0.6, 0.75, 0, 0.3); s.bezierCurveTo(0.6, 0.75, 0.95, 0.05, 0, -0.6); return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelSize: 0.07, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0, -0.1); })(), red = pencil(1, { tint: '#d8323c', local: true, scale: 0.9 }), heartM = [];
 const blob = add(new THREE.RingGeometry(0.4, 0.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x222226, transparent: true, opacity: 0.75, depthWrite: false }), 0, 0, 0, false);
 // ustrizky tuhy
 const parts = [], PG = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.12), pencil(0.35), 80), PD = new THREE.Object3D(); PG.frustumCulled = false; scene.add(PG);
@@ -79,17 +81,21 @@ function camera(dt, p) {
   let best = 0, bd = -1; for (let e = 0; view.pitch + e <= 1.4; e += 0.12) { const d = clear(view.pitch + e); if (d > bd + 0.4) { bd = d; best = e; } if (d >= Math.min(4.5, view.dist)) break; }
   if (bd < 4 && look.idle > 0.4) for (let o = 0.3; o < 3.2; o += 0.3) { const l = clear(view.pitch + 0.2, view.yaw + o), r = clear(view.pitch + 0.2, view.yaw - o); if (Math.max(l, r) >= Math.min(4.5, view.dist)) { view.yaw += (l >= r ? 1 : -1) * dt * 2.2; break; } }
   view.lift += (best - view.lift) * (1 - Math.exp(-dt * 7)); const an = view.pitch + view.lift, far = clear(an), cp = Math.cos(an), dx = -Math.sin(view.yaw) * cp, dy = Math.sin(an), dz = -Math.cos(view.yaw) * cp;
-  view.d += (far - view.d) * (far < view.d ? 1 - Math.exp(-dt * 25) : 1 - Math.exp(-dt * 3)); cam.position.set(view.x + dx * view.d, Math.max(ty + dy * view.d, ground(view.x + dx * view.d, view.z + dz * view.d) + 0.4, SEA + 0.8), view.z + dz * view.d); cam.lookAt(view.x, ty, view.z);
+  view.d += (far - view.d) * (far < view.d ? 1 - Math.exp(-dt * 25) : 1 - Math.exp(-dt * 3)); cam.position.set(view.x + dx * view.d, Math.max(ty + dy * view.d, ground(view.x + dx * view.d, view.z + dz * view.d) + 0.4, SEA + 0.8), view.z + dz * view.d); cam.lookAt(view.x, ty, view.z); if (shake > 0) { shake -= dt; cam.position.x += Math.sin(T * 70) * shake * 0.4; cam.position.y += Math.cos(T * 83) * shake * 0.3; }
 }
 
 // ---- hra ----
-let hero, last = 0, T = 0, dance = 0, toastT = 0; const say = (t, s = 2.5) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = s; };
-const hud = () => { $('hud').innerHTML = `Hviezdy ${sim.nStars}/${sim.stars.length}<br>Mince ${sim.nCoins}/${sim.coins.length}`; };
+let hero, met = false, shake = 0, cats = [], last = 0, T = 0, dance = 0, toastT = 0; const say = (t, s = 2.5) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = s; };
+// 5 srdiecok, kazde sa mina po polovici
+const hearts = () => { let h = ''; const d = 'M16 28C3 19 1 11 5 6.500 9 2.500 14 4.500 16 9.500 18.500 4 24 2.500 27.500 7 31 12 28 19.500 16 28Z'; for (let i = 0; i < 5; i++) { const n = Math.max(0, Math.min(2, sim.p.hp - i * 2)); h += `<svg viewBox="0 0 32 32"><path d="${d}" fill="#f7f4ee"/>${n ? `<g style="clip-path:inset(0 ${n === 1 ? 50 : 0}% 0 0)"><path d="${d}" fill="#d8323c"/><path d="M4 15 13 5M6 20 22 4M9 23 28 6M13 25 29 11M17 26 28 16" stroke="#8e1a24" stroke-width="1.100" opacity=".55"/></g>` : ''}${n === 1 ? '<path d="M16 9.500 14.500 14 17.500 18 15 22.500 16 28" fill="none" stroke="#2a292c" stroke-width="1.600"/>' : ''}<path d="${d}" fill="none" stroke="#2a292c" stroke-width="2.300" stroke-linejoin="round"/></svg>`; } return `<div id="hp" role="img" aria-label="Život ${sim.p.hp / 2} z 5">${h}</div>`; };
+const hud = () => { $('hud').innerHTML = hearts() + `Hviezdy ${sim.nStars}/${sim.stars.length}<br>Mince ${sim.nCoins}/${sim.coins.length}`; };
 function begin() { if (!hero) return; if (state === 'win') location.reload(); unlock(); state = 'play'; $('menu').hidden = true; $('hud').hidden = $('pause').hidden = false; document.activeElement?.blur(); if (!document.body.classList.contains('touch')) lock(); else if (!document.fullscreenElement) try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* iPhone celu obrazovku nema */ } look.idle = 9; hud(); }
 function pause() { state = 'pause'; freeTouch(); $('menu').hidden = false; $('start').textContent = 'Pokračovať'; document.exitPointerLock?.(); }
 $('start').onclick = begin; $('pause').onclick = pause; const mt = () => { $('mute').textContent = isMuted() ? 'zvuk: vyp' : 'zvuk: zap'; }; $('mute').onclick = () => { toggleMute(); mt(); }; mt();
 function events() {
-  for (const e of sim.ev) { sfx(e); if (e.t === 'land' && e.v > 7) puff(e.x, e.y, e.z, 6, 2); if (e.t === 'slam') puff(e.x, e.y, e.z, 20, 5); if (e.t === 'jump' || e.t === 'wall' || e.t === 'long') puff(e.x, e.y, e.z, 5, 2); if (e.t === 'coin') puff(e.x, e.y, e.z, 5, 2.5); if (e.t === 'splash') { puff(e.x, SEA, e.z, 26, 7); say('Čľup!', 1); }
+  for (const e of sim.ev) { e.g = Math.max(0, 1 - Math.hypot(e.x - sim.p.x, e.z - sim.p.z) / 26); sfx(e);
+    if (e.t === 'alert' && !met) { met = true; say('Pozor, Škraba! Skoč jej 3× na chrbát.', 3.5); } if (e.t === 'stomp') { puff(e.x, e.y + 1.4, e.z, 12, 4); say(e.hp > 1 ? `Ešte ${e.hp}×!` : 'Ešte raz!', 1.2); } if (e.t === 'kill') { puff(e.x, e.y + 1, e.z, 20, 5); say('Škraba je porazená!', 2); } if (e.t === 'poof') puff(e.x, e.y + 0.4, e.z, 22, 4);
+    if (e.t === 'hurt') { puff(e.x, e.y + 0.9, e.z, 10, 4); shake = 0.35; } if (e.t === 'heal') { puff(e.x, e.y, e.z, 12, 3); say('Srdiečko!', 1); } if (e.t === 'die') { shake = 0.5; say('Došli ti srdiečka. Skús znova!', 2.2); } if (e.t === 'land' && e.v > 7) puff(e.x, e.y, e.z, 6, 2); if (e.t === 'slam') puff(e.x, e.y, e.z, 20, 5); if (e.t === 'jump' || e.t === 'wall' || e.t === 'long') puff(e.x, e.y, e.z, 5, 2); if (e.t === 'coin') puff(e.x, e.y, e.z, 5, 2.5); if (e.t === 'splash') { puff(e.x, SEA, e.z, 26, 7); say('Čľup!', 1); }
     if (e.t === 'star') { dance = 1.6; puff(e.x, e.y, e.z, 24, 5); if (sim.nStars === sim.stars.length) { say('Máš všetky hviezdy! Super!', 60); } else say(`Hviezda: ${e.name}`); } }
   if (sim.ev.length) hud(); sim.ev.length = 0;
 }
@@ -103,18 +109,21 @@ function frame(dt) {
   sim.blocks.forEach((b, i) => blockM[i]?.position.set(b.x, b.y, b.z));
   sim.stars.forEach((s, i) => { starM[i].visible = !s.got; starM[i].rotation.y = T * 2; starM[i].position.y = s.y + Math.sin(T * 2 + i) * 0.12; }); sim.coins.forEach((c, i) => { coinM[i].visible = !c.got && cam.position.distanceTo(coinM[i].position) > 4; coinM[i].rotation.y = T * 3 + i; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.3 + i * 0.05); if (c.position.x > 120) c.position.x = -120; });
-  if (hero) { hero.wrap.visible = !p.dead; hero.wrap.position.set(p.x, p.y, p.z); hero.wrap.rotation.y = p.yaw; if (hero.update(state === 'pause' ? 0 : dt, p, T, dance > 0 && p.on) && state === 'play') sfx({ t: 'step' }); }
+  if (hero) { const down = p.dead > 0 && p.hp <= 0 && p.y > SEA; hero.wrap.visible = (!p.dead || down) && !(p.flash > 0 && !p.dead && T * 12 % 1 < 0.4); hero.wrap.rotation.order = 'YXZ'; hero.wrap.rotation.x = down ? -Math.min(1.5, (1.3 - p.dead) * 6) : 0; hero.wrap.position.set(p.x, p.y, p.z); hero.wrap.rotation.y = p.yaw; if (hero.update(state === 'pause' ? 0 : dt, p, T, dance > 0 && p.on) && state === 'play') sfx({ t: 'step' }); }
+  sim.enemies.forEach((e, i) => { const c = cats[i]; if (!c) return; c.wrap.visible = !e.gone; if (e.gone) return; c.wrap.position.set(e.x, e.y, e.z); c.wrap.rotation.y = e.yaw; c.update(state === 'pause' ? 0 : dt, e, T); });
+  sim.hearts.forEach((h, i) => { const m = heartM[i] ||= add(heartG, red, h.x, h.y, h.z); m.visible = !h.got; m.rotation.y = T * 2; m.position.y = h.y + Math.sin(T * 3) * 0.1; });
   const f = sim.floor(p.x, p.z, p.y); blob.position.set(p.x, f + 0.04, p.z); blob.visible = !p.on && !p.dead && f > SEA; blob.scale.setScalar(Math.max(0.5, 1.2 - (p.y - f) * 0.08));
   for (let i = 0; i < 80; i++) { const q = parts[i]; if (q && q.l > 0) { q.l -= dt; q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; PD.position.set(q.x, q.y, q.z); PD.rotation.set(q.l * 9, q.l * 7, 0); PD.scale.setScalar(Math.max(0.01, Math.min(1, q.l * 3))); } else PD.scale.setScalar(0); PD.updateMatrix(); PG.setMatrixAt(i, PD.matrix); } PG.instanceMatrix.needsUpdate = true; while (parts.length && parts[0].l <= 0) parts.shift();
   camera(dt, p); sun.target.position.set(view.x, view.y, view.z); sun.position.set(view.x + 18, view.y + 36, view.z + 14); post.render(scene, cam, T);
 }
 // Na pomalsom pocitaci sa samo znizi rozlisenie, aby hra ostala plynula.
-let q = 1, slow = 0, cnt = 0;
+// Ak to ani po dvoch znizeniach nepomoze (napr. usporny rezim s 30 snimkami), vrati sa ostry obraz.
+let q = 1, slow = 0, cnt = 0, was = 0, vain = 0;
 function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const pr = Math.min(devicePixelRatio || 1, 1.75) * q; R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 70 : 55; view.off = -1; cam.updateProjectionMatrix(); post.size(w, h, pr); }
-R.setAnimationLoop(t => { const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t; frame(dt); if (state === 'play' && raw < 0.25) { slow += raw; if (++cnt === 60) { if (slow / 60 > 0.021 && q > 0.5) { q *= 0.85; size(); } slow = cnt = 0; } } });
+R.setAnimationLoop(t => { const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t; frame(dt); if (state === 'play' && raw < 0.25) { slow += raw; if (++cnt === 60) { const av = slow / 60; if (av > 0.021 && q > 0.5 && vain < 2) { vain = was && av > was * 0.93 ? vain + 1 : 0; was = av; q = vain < 2 ? q * 0.85 : 1; size(); } slow = cnt = 0; } } });
 $('start').disabled = true; $('start').textContent = 'Načítavam…';
 addEventListener('resize', size); size();
 view.x = sim.p.x; view.y = sim.p.y; view.z = sim.p.z;
-loadHero().then(h => { hero = h; scene.add(h.wrap); $('start').disabled = false; $('start').textContent = 'Hrať'; }).catch(e => { console.error(e); $('start').textContent = 'Postavu sa nepodarilo načítať'; });
+Promise.all([loadHero(), loadSkraba()]).then(([h, mk]) => { hero = h; scene.add(h.wrap); cats = sim.enemies.map(() => { const c = mk(); scene.add(c.wrap); return c; }); $('start').disabled = false; $('start').textContent = 'Hrať'; }).catch(e => { console.error(e); $('start').textContent = 'Postavu sa nepodarilo načítať'; });
 app({ $, state: () => state, sim });
-window.__hra = { sim, view, frame, keys, press, get hero() { return hero; }, get state() { return state; }, R, get q() { return q; } };
+window.__hra = { sim, view, frame, keys, press, get hero() { return hero; }, get cats() { return cats; }, get state() { return state; }, R, get q() { return q; } };

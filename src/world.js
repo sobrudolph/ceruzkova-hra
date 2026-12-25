@@ -34,5 +34,6 @@ export function makeWorld() {
   for (let i = 0; i < 8; i++) c(6 + i * 2, -7 - i * 2.4);
   for (let i = 0; i < 6; i++) c(-14 - i * 3, 8 + i * 1.8);
   for (const k of blocks.slice(0, 4)) coins.push({ x: k.x, y: k.y + 0.8, z: k.z });
-  return { blocks, trees, stars, coins, start: { x: 0, z: 10, yaw: Math.PI } };
+  const enemies = [{ x: 20, z: 8 }, { x: -21, z: 14 }, { x: 9, z: -33 }]; // kde byvaju Skraby
+  return { blocks, trees, stars, coins, enemies, start: { x: 0, z: 10, yaw: Math.PI } };
 }
