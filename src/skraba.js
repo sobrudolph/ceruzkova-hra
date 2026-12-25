@@ -23,10 +23,15 @@ export async function loadSkraba() {
   const gl = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), ''); let src; gl.scene.traverse(o => { if (o.isMesh) src = o; });
   const geo = src.geometry; geo.translate(0, FLOOR, 0); weights(geo); const mat = pencil(0.8, { map: src.material.map, local: true, scale: 1.3 });
   const arc = new THREE.TorusGeometry(0.75, 0.035, 4, 14, 1.9), ink = new THREE.MeshBasicMaterial({ color: 0x1b1a1d, side: THREE.DoubleSide });
-  return () => {
+  // koruna pre velku Skrabu: obruc, sest hrotov s gulickami a drahokamy
+  const crown = () => { const G = new THREE.Group(), gold = pencil(1, { tint: '#f0b800', local: true, scale: 1.4, side: THREE.DoubleSide }), gem = pencil(1, { tint: '#d8323c', local: true, scale: 1.4 }), put = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; G.add(o); return o; }, n = 6, R = 0.2, g = new THREE.CylinderGeometry(R * 1.22, R, 0.2, n * 8, 1, true), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) if (P.getY(i) > 0) { const k = Math.abs(((i % (n * 8 + 1)) / 8) % 1 - 0.5) * 2; P.setY(i, 0.02 + 0.17 * k); } g.computeVertexNormals(); put(g, gold, 0, 0.1, 0); put(new THREE.TorusGeometry(R, 0.022, 6, 30).rotateX(Math.PI / 2), gold);
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283; put(new THREE.SphereGeometry(0.032, 8, 6), gem, Math.sin(a) * R * 1.24, 0.31, Math.cos(a) * R * 1.24); put(new THREE.OctahedronGeometry(0.03), gem, Math.sin(a) * R * 1.07, 0.075, Math.cos(a) * R * 1.07); } return G; };
+  return boss => {
     const B = {}, wrap = new THREE.Group(), tip = new THREE.Group(), list = []; wrap.add(tip); tip.scale.setScalar(SCALE);
     for (const n of IX) { const [p, x, y, z] = BONES[n], b = new THREE.Bone(), o = p ? BONES[p] : [0, 0, 0, 0]; b.position.set(x - o[1], y - o[2], z - o[3]); b.userData.p = b.position.clone(); B[n] = b; list.push(b); if (p) B[p].add(b); }
     const m = new THREE.SkinnedMesh(geo, mat); m.add(B.body); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(list)); m.castShadow = true; m.frustumCulled = false; tip.add(m);
+    if (boss) { const c = crown(); c.position.set(0.02, 0.36, 0.06); c.rotation.set(-0.08, 0.6, 0.1); B.head.add(c); }
     const claw = [0, 1].map(s => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const a = new THREE.Mesh(arc, ink); a.position.z = 0; a.position.x = (i - 1) * 0.24; a.rotation.set(0, Math.PI / 2, 0); a.rotation.order = 'YXZ'; g.add(a); } g.rotation.z = s ? 0.2 : -0.2; g.visible = false; wrap.add(g); return g; });
     const cur = {}, v = (n, to, dt, k = 14) => (cur[n] = (cur[n] ?? to) + (to - (cur[n] ?? to)) * (1 - Math.exp(-dt * k))); let ph = Math.random() * 6;
     return { wrap, B,
