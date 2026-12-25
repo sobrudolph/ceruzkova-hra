@@ -10,7 +10,7 @@ export const fmt = (s, d = true) => { const t = Math.floor(s * 10 + 1e-6) / 10, 
 const sum = r => r.t[0] + r.t[1] + r.t[2], val = (r, v) => v ? r.t[v - 1] : sum(r), has = v => r => r.t.length >= (v || 3), best = (a, v) => a.filter(has(v)).sort((x, y) => val(x, v) - val(y, v));
 const good = r => r && typeof r.id === 'string' && Array.isArray(r.t) && r.t.length > 0 && r.t.length < 4 && r.t.every(x => Number.isFinite(x) && x >= 0);
 const local = () => { const a = get(K, []); return Array.isArray(a) ? a.filter(good) : []; };
-const api = (q, o = {}) => fetch(`${DB.url}/rest/v1/casy${q}`, { ...o, signal: AbortSignal.timeout(8000), headers: { apikey: DB.key, Authorization: 'Bearer ' + DB.key, 'Content-Type': 'application/json', ...o.headers } });
+const api = (q, o = {}) => fetch(`${DB.url}/rest/v1/casy${q}`, { ...o, signal: AbortSignal.timeout(8000), headers: { apikey: DB.key, ...(DB.key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + DB.key }), 'Content-Type': 'application/json', ...o.headers } });
 let busy = null; const send = () => busy ||= (async () => { // co sa nepodarilo poslat (bez internetu), posle sa nabuduce
   for (const r of local()) for (let v = (r.ok || 0) + 1; v <= r.t.length; v++) { const q = await api('?on_conflict=id,uroven', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ id: r.id, uroven: v, meno: r.n, l1: r.t[0], l2: v > 1 ? r.t[1] : null, l3: v > 2 ? r.t[2] : null }) }); if (!q.ok && (q.status >= 500 || q.status === 429)) return; set(K, local().map(x => x.id === r.id ? { ...x, ok: v } : x)); }
 })().catch(() => {}).finally(() => { busy = null; });
