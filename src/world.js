@@ -22,8 +22,10 @@ export function makeWorld() {
   b(-8, 3, 28, 4, 4, 5); b(-8, 1.7, 23, 4, 4, 4); b(3, 3, 28, 4, 4, 5);
   const trees = [];
   for (const [x, z, k] of [[9, 9, 1], [-9, 14, 1.2], [-22, 4, 1], [30, 6, 1.3], [36, -6, 1], [5, -24, 1.1], [-6, -34, 1], [25, 34, 1.2], [-20, 36, 1.1], [-42, 6, 1], [-40, -14, 1.2], [12, -42, 1], [-5, 42, 1], [42, 14, 1], [8, -16, 0.9]]) {
-    const y = ground(x, z); trees.push({ x, y, z, k }); const o = { x, z, tree: true, round: true }; // kmen a koruna su pevne
-    blocks.push({ ...o, y: y + 3 * k, w: 0.8 * k, d: 0.8 * k, h: 3 * k + 1, low: true }, { ...o, y: y + 5.5 * k, w: 3.6 * k, d: 3.6 * k, h: 3 * k, dome: 1.6 * k });
+    let y = ground(x, z), g = y; for (let i = 0; i < 48; i++) { const a = i * 0.785, r = (1 + i % 3) * (1.8 * k + 1.2) / 3; g = Math.max(g, ground(x + Math.cos(a) * r, z + Math.sin(a) * r)); }
+    const up = Math.max(0, g + 2.6 - y - 2.5 * k); y += up; trees.push({ x, y, z, k, up }); // na svahu dlhsi kmen, aby sa pod korunu zmestili postavy
+    const o = { x, z, tree: true, round: true }; // kmen a koruna su pevne
+    blocks.push({ ...o, y: y + 3 * k, w: 0.8 * k, d: 0.8 * k, h: 3 * k + 1 + up, low: true }, { ...o, y: y + 5.5 * k, w: 3.6 * k, d: 3.6 * k, h: 3 * k, dome: 1.6 * k });
   }
   const top = (x, z) => ground(x, z) + 1.1;
   const stars = [
