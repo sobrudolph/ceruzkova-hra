@@ -41,6 +41,8 @@ export async function loadSkraba() {
         } else if (st === 'prep') { const q = S(k, 0, 0.2); sy = 1 - 0.3 * q; sw = 1 + 0.12 * q; hx = -0.3 * q; hop = 0; rate = 30; hz = 0; L.fl[0] = L.fr[0] = -0.35 * q; L.hl[0] = L.hr[0] = 0.35 * q; wag = 0.7; // prikrci sa
         } else if (st === 'air') { const u = Math.max(-1, Math.min(1, e.vy / 11)); pitch = -0.45 * u; hop = 0; sy = 1.1; sw = 0.95; hx = 0.2 * u; L.fl[0] = -1 - 0.2 * u; L.fr[0] = -0.8 - 0.2 * u; L.hl[0] = 0.5 + 0.4 * u; L.hr[0] = 0.7 + 0.4 * u; tail = 1.2; // let
         } else if (st === 'land') { sy = 0.72; sw = 1.14; hop = 0; rate = 40; L.fl[0] = L.fr[0] = -0.4; L.hl[0] = L.hr[0] = 0.4;
+        } else if (st === 'dodge') { hop = Math.sin(Math.min(1, k / 0.36) * Math.PI) * 0.55; sy = 0.95; roll = 0.35; rate = 40; tail = 1.3; L.fl[0] = L.hl[0] = -0.7; L.fr[0] = L.hr[0] = 0.7; // uhne nabok
+        } else if (st === 'pant') { const q = Math.sin(t * 16); sy = 0.86 + q * 0.05; sw = 1.06 - q * 0.03; hx = 0.3; hop = 0; wag = 0.2; L.fl[0] = L.fr[0] = -0.3; L.hl[0] = L.hr[0] = 0.3; // lape dych
         } else if (st === 'stun') { const q = Math.min(1, k / 1.1); sy = 1 - 0.55 * Math.exp(-q * 5) * Math.cos(q * 20); sw = 1 + (1 - sy) * 0.5; hy = Math.sin(t * 9) * 0.35; hz = Math.cos(t * 9) * 0.2; wag = 0.7; rate = 40; }
         else if (st === 'dead') { const f = S(k, 0, 0.12); sy = 1 - 0.84 * f; sw = 1 + 0.3 * f; hz = 0.3; rate = 40; const o = 1 - S(k, 0.8, 1.1); sy *= Math.max(0.02, o); sw *= Math.max(0.02, o); L.fl[0] = L.fr[0] = -1; L.hl[0] = L.hr[0] = 1; }
         B.head.rotation.set(v('hx', hx, dt, rate), -0.6 + v('hy', hy, dt, 8), v('hz', hz, dt, rate)); for (const n in L) { B[n].rotation.x = v(n, L[n][0], dt, st === 'scratch' ? 60 : 24); B[n].scale.y = v(n + 'l', L[n][1], dt, 40); }

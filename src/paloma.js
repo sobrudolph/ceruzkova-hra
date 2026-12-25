@@ -75,13 +75,24 @@ export async function loadVtaky(n = 7) {
   const wg = new THREE.ShapeGeometry(sh, 6), P = wg.attributes.position, U = wg.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / 0.62, (P.getY(i) + 0.17) / 0.37); wg.rotateX(Math.PI / 2); // lezi, nabeh dopredu (+z)
   return Array.from({ length: n }, (_, i) => {
     const wrap = new THREE.Group(), tip = new THREE.Group(), m = new THREE.Mesh(src.geometry, mat), w = [1, -1].map(s => { const g = new THREE.Group(), a = new THREE.Mesh(wg, wm); a.scale.x = s; a.castShadow = true; g.position.set(s * 0.12, 0.1, 0.1); g.add(a); tip.add(g); return g; }); m.rotation.x = 0.62; m.castShadow = true; tip.add(m); wrap.add(tip); wrap.rotation.order = 'YXZ'; wrap.scale.setScalar(1.5 + (i % 3) * 0.25);
-    let ph = i * 1.7;
-    return { wrap, o: [(i % 2 ? 1 : -1) * (7.5 + i % 3 * 3.5), (i * 2.3) % 5 - 0.5, (i * 5.3) % 17 - 1], i, vx: 0, vz: 1, yaw: 0,
+    let ph = i * 1.7; src.geometry.boundingBox || src.geometry.computeBoundingBox(); const low = -src.geometry.boundingBox.min.y;
+    return { wrap, o: [(i % 2 ? 1 : -1) * (7.5 + i % 3 * 3.5), (i * 2.3) % 5 - 0.5, (i * 5.3) % 17 - 1], i, vx: 0, vz: 1, yaw: 0, rest: 5 + i * 4, g: 0,
+      // pristane v snehu, poskakuje a zanechava stopy; ked pride hrac blizko, odleti
+      ground(dt, t, G) { // G = { ok, p, spot, floor, print }
+        this.rest -= dt; const p = wrap.position; if (!this.dn) { if (G.ok && this.rest < 0 && this.on) { const a = Math.random() * 6.283, r = 7 + Math.random() * 7, s = G.spot(G.p.x + Math.cos(a) * r, G.p.z + Math.sin(a) * r); this.dn = { ...s, t: 0, st: 'down', left: 7 + Math.random() * 6 }; } return !!this.dn && this.ground(dt, t, G); }
+        const D = this.dn, sc = wrap.scale.x; D.t += dt; const foot = low * sc - 0.02;
+        if (D.st === 'down') { const dx = D.x - p.x, dz = D.z - p.z, dy = D.y + foot - p.y, l = Math.hypot(dx, dy, dz), m = Math.min(l, dt * Math.min(13, 1.5 + l * 1.4)); if (l > 0.03) { p.x += dx / l * m; p.y += dy / l * m; p.z += dz / l * m; if (Math.hypot(dx, dz) > 0.3) this.yaw = Math.atan2(dx, dz); } else { D.st = 'hop'; D.t = 0; D.n = 0.4; this.two(G); } }
+        else { D.left -= dt; if (D.h > 0) { D.h -= dt; const s = 1.5 * dt * sc; const nx = p.x + Math.sin(this.yaw) * s, nz = p.z + Math.cos(this.yaw) * s; if (G.free(nx, nz)) { p.x = nx; p.z = nz; } else this.yaw += 2; if (D.h <= 0) this.two(G); } else if ((D.n -= dt) < 0) { D.n = 0.1 + Math.random() * (Math.random() < 0.3 ? 1.6 : 0.3); D.h = 0.2; this.yaw += (Math.random() - 0.5) * 0.9; }
+          p.y = G.floor(p.x, p.z) + foot + (D.h > 0 ? Math.sin(D.h / 0.2 * Math.PI) * 0.16 : 0); if (!G.ok || D.left < 0 || Math.hypot(G.p.x - p.x, G.p.z - p.z) < 3) { this.dn = null; this.rest = 8 + Math.random() * 14; this.vx = this.vz = 0; return false; } }
+        const on = D.st === 'hop' ? 1 : 0; this.g += (on - this.g) * Math.min(1, dt * 8); ph += dt * 15; const a = Math.sin(ph) * 0.8 * (1 - this.g); this.fold(this.g, a); wrap.rotation.set(0, this.yaw, 0); tip.position.y = 0; return true; },
+      two(G) { const p = wrap.position; for (const s of [-1, 1]) G.print(p.x + Math.cos(this.yaw) * 0.13 * s, p.z - Math.sin(this.yaw) * 0.13 * s, this.yaw, 0.62); },
+      fold(g, a) { m.rotation.x = 0.62 * (1 - g); [1, -1].forEach((s, j) => { w[j].rotation.set(0, s * 1.25 * g, s * (a - 0.35 * g)); w[j].scale.setScalar(1 - 0.3 * g); }); },
       update(dt, t, A) { // A = vodca kŕdla
+        if (this.g > 0.01) { this.g *= Math.exp(-dt * 8); this.fold(this.g, 0); } else if (this.g) { this.g = 0; this.fold(0, 0); }
         const s = Math.sin(A.yaw), c = Math.cos(A.yaw), ox = this.o[0] + Math.sin(t * 0.5 + i) * 3, oz = this.o[2] + Math.cos(t * 0.37 + i * 2) * 4, x = A.x + c * ox + s * oz, z = A.z - s * ox + c * oz, y = A.y + this.o[1] + Math.sin(t * 0.8 + i * 1.3) * 1.2;
         const p = wrap.position; if (!this.on) { this.on = true; p.set(x, y, z); } const k = 1 - Math.exp(-dt * 2.2), dx = (x - p.x) * k, dy = (y - p.y) * k, dz = (z - p.z) * k; p.x += dx; p.y += dy; p.z += dz; if (dt > 0) { const f = 1 - Math.exp(-dt * 5); this.vx += (dx / dt - this.vx) * f; this.vz += (dz / dt - this.vz) * f; }
         const sp = Math.hypot(this.vx, this.vz), yaw = sp > 0.5 ? Math.atan2(this.vx, this.vz) : this.yaw, d = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)); this.yaw += d * Math.min(1, dt * 5); wrap.rotation.set(0, this.yaw, Math.max(-0.7, Math.min(0.7, -d * 2)));
-        const g = Math.sin(t * 0.9 + i * 2.1) > 0.45 ? 0.15 : 1; this.f = (this.f ?? 1) + (g - (this.f ?? 1)) * Math.min(1, dt * 5); ph += dt * (12 + i % 3); const a = Math.sin(ph) * 0.75 * this.f + 0.15; w[0].rotation.z = a; w[1].rotation.z = -a; tip.position.y = -Math.sin(ph) * 0.05 * this.f;
+        const g = Math.sin(t * 0.9 + i * 2.1) > 0.45 ? 0.15 : 1; this.f = (this.f ?? 1) + (g - (this.f ?? 1)) * Math.min(1, dt * 5); ph += dt * (12 + i % 3); const a = Math.sin(ph) * 0.75 * this.f + 0.15; if (!this.g) { w[0].rotation.z = a; w[1].rotation.z = -a; } tip.position.y = -Math.sin(ph) * 0.05 * this.f;
       } };
   });
 }
