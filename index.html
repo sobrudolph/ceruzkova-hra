@@ -10,16 +10,21 @@ button{font:inherit;color:inherit;background:#f7f4ee;border:2.5px solid #2a292c;
 .pane{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:4vw;pointer-events:none}.pane[hidden]{display:none}
 .card{pointer-events:auto;background:#f7f4eeee;border:3px solid #2a292c;border-radius:26px 14px 30px 12px/14px 28px 12px 26px;padding:24px 30px;max-width:460px;max-height:92vh;overflow:auto}
 h1{margin:0 0 6px;font-size:42px;line-height:1.05}p{margin:6px 0 14px;font-size:18px}table{border-spacing:0 5px;font-size:16.5px;margin-bottom:16px}td:first-child{padding-right:16px;white-space:nowrap}#start{font-size:26px;padding:10px 34px}
-#touch{display:none}.touch #touch{display:block}.touch .keys{display:none}
-#stick{position:fixed;left:26px;bottom:30px;width:130px;height:130px;border:3px solid #2a292c99;border-radius:50%}#knob{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:#2a292c88}
-.tb{position:fixed;width:84px;height:84px;border-radius:50%;font-size:15px;padding:0;opacity:.85}#tj{right:26px;bottom:40px}#tc{right:122px;bottom:26px;width:72px;height:72px}
-@media(max-height:520px){h1{font-size:28px}.card{padding:14px 20px}p,table{font-size:14px}#hud{font-size:22px}}
+body{--b:clamp(88px,15vmin,124px);--s:clamp(124px,22vmin,176px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--d:env(safe-area-inset-bottom,0px);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#touch,.tk{display:none}.touch #touch{display:block}.touch .tk{display:table}.touch .keys{display:none}
+body:has(#menu:not([hidden])) #touch{display:none!important}
+#zone{position:fixed;left:0;top:22%;bottom:0;width:46%;touch-action:none}
+#stick{position:fixed;left:calc(26px + var(--l));bottom:calc(30px + var(--d));width:var(--s);height:var(--s);border:3px solid #2a292c99;border-radius:50%;pointer-events:none}#knob{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:#2a292c88}
+.tb{position:fixed;border-radius:50%;padding:0;opacity:.85;touch-action:none}.tb.on{background:#f3d79a;transform:scale(.94)}.tb:hover{background:#f7f4ee}.tb.on:hover{background:#f3d79a}
+#tj{right:calc(22px + var(--r));bottom:calc(64px + var(--d));width:var(--b);height:var(--b);font-size:20px}#tc{right:calc(32px + var(--b) + var(--r));bottom:calc(24px + var(--d));width:calc(var(--b)*.82);height:calc(var(--b)*.82);font-size:17px}
+@media(max-height:520px){h1{font-size:26px}.card{padding:10px 18px}table{border-spacing:0 1px;margin-bottom:8px}p{margin:2px 0 6px!important}#start{font-size:20px;padding:6px 26px}p,table{font-size:13.5px}#hud{font-size:22px}}
 @media(max-width:600px){#hud{top:64px!important}}
 </style></head><body>
 <canvas id="c"></canvas><div id="hud" hidden></div><div id="toast" role="status"></div>
 <div id="btns"><button id="mute" aria-label="Zvuk">zvuk</button><button id="pause" hidden>pauza</button></div>
-<div id="touch"><div id="stick"><div id="knob"></div></div><button class="tb" id="tj">skok</button><button class="tb" id="tc">drep</button></div>
+<div id="touch"><div id="zone"></div><div id="stick"><div id="knob"></div></div><button class="tb" id="tj">skok</button><button class="tb" id="tc">drep</button></div>
 <div class="pane" id="menu"><div class="card"><h1>Ceruzková hra 3D</h1><p>Skúšobná ukážka. Nájdi <b>5 hviezd</b> kdekoľvek na ostrove.</p>
 <table class="keys"><tr><td>WASD / šípky</td><td>pohyb</td></tr><tr><td>myš</td><td>otáčanie kamery</td></tr><tr><td>medzerník</td><td>skok (3× za sebou v behu = trojskok)</td></tr><tr><td>Shift</td><td>drep, vo vzduchu dupnutie</td></tr><tr><td>beh + Shift + skok</td><td>dlhý skok</td></tr><tr><td>stoj + Shift + skok</td><td>vysoké salto</td></tr><tr><td>skok pri stene</td><td>odraz od steny</td></tr><tr><td>Esc</td><td>pauza (funguje aj gamepad)</td></tr></table>
+<table class="tk"><tr><td>ľavý palec</td><td>pohyb</td></tr><tr><td>ťahanie vpravo</td><td>otáčanie kamery</td></tr><tr><td>skok</td><td>3× za sebou v behu = trojskok</td></tr><tr><td>beh, drep a hneď skok</td><td>dlhý skok</td></tr><tr><td>stoj, drep a hneď skok</td><td>vysoké salto</td></tr><tr><td>drep vo vzduchu</td><td>dupnutie</td></tr><tr><td>skok pri stene</td><td>odraz od steny</td></tr></table>
 <button id="start">Hrať</button></div></div>
 <script src="hra.js"></script></body></html>

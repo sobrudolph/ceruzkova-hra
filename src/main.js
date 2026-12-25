@@ -46,11 +46,21 @@ addEventListener('pointermove', e => { if (state !== 'play') return; if (documen
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (drag?.id === e.pointerId) drag = null; });
 const lock = () => { try { $('c').requestPointerLock?.()?.catch?.(() => {}); } catch { /* bez zamku mysi funguje tahanie */ } };
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && wasLocked) pause(); wasLocked = !!document.pointerLockElement; }); let wasLocked = false;
-if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-{ const st = $('stick'), kn = $('knob'); const mv = e => { const b = st.getBoundingClientRect(); let x = (e.clientX - b.left - 65) / 50, y = (e.clientY - b.top - 65) / 50; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } touch.x = x; touch.y = y; kn.style.transform = `translate(${x * 40}px,${y * 40}px)`; }; st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpointermove = e => { if (st.hasPointerCapture(e.pointerId)) mv(e); }; st.onpointerup = st.onpointercancel = () => { touch.x = touch.y = 0; kn.style.transform = ''; };
-  for (const [id, k] of [['tj', 'j'], ['tc', 'c']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); touch[k] = press[k] = true; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { touch[k] = false; }; } }
+// ---- dotyk: lava polovica = pohyb (joystick sa zjavi pod prstom), prava = kamera a tlacidla ----
+const setTouch = on => document.body.classList.toggle('touch', on);
+setTouch(matchMedia('(pointer: coarse)').matches);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true); addEventListener('keydown', () => setTouch(false));
+const st = $('stick'), kn = $('knob'); let sid = null, sx = 0, sy = 0, crouchTill = 0;
+const freeStick = () => { sid = null; touch.x = touch.y = 0; kn.style.transform = st.style.transform = ''; };
+const freeTouch = () => { freeStick(); touch.j = touch.c = false; crouchTill = 0; drag = null; for (const b of ['tj', 'tc']) $(b).classList.remove('on'); };
+$('zone').onpointerdown = e => { if (state !== 'play' || sid !== null) return; sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* nevadi */ } const b = st.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; st.style.transform = `translate(${sx - b.left - b.width / 2}px,${sy - b.top - b.height / 2}px)`; };
+$('zone').onpointermove = e => { if (e.pointerId !== sid) return; const R = st.offsetWidth * 0.38; let x = (e.clientX - sx) / R, y = (e.clientY - sy) / R; const l = Math.hypot(x, y), k = l < 0.14 ? 0 : l > 1 ? 1 / l : 1; x *= k; y *= k; touch.x = x; touch.y = y; kn.style.transform = `translate(${x * R}px,${y * R}px)`; };
+$('zone').onpointerup = $('zone').onpointercancel = e => { if (e.pointerId === sid) freeStick(); };
+for (const [id, k] of [['tj', 'j'], ['tc', 'c']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); if (state !== 'play') return; b.classList.add('on'); touch[k] = press[k] = true; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { b.classList.remove('on'); if (k === 'c' && touch.c) crouchTill = performance.now() + 450; touch[k] = false; }; } // drep chvilu doznieva, aby siel dlhy skok jednym palcom
+for (const n of ['contextmenu', 'gesturestart']) addEventListener(n, e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
 function input(dt) {
-  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touch.y, jump = J.some(k => keys[k]) || touch.j, crouch = C.some(k => keys[k]) || touch.c;
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touch.y, jump = J.some(k => keys[k]) || touch.j, crouch = C.some(k => keys[k]) || touch.c || performance.now() < crouchTill;
   if (keys.KeyQ) turn(-dt * 2.2, 0, 1); if (keys.KeyE) turn(dt * 2.2, 0, 1);
   const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.connected);
   if (g) { const z = v => Math.abs(v || 0) < 0.18 ? 0 : v, B = i => !!g.buttons[i]?.pressed; x += z(g.axes[0]) + (B(15) - B(14)); y -= z(g.axes[1]) + (B(13) - B(12)); const rx = z(g.axes[2]), ry = z(g.axes[3]); if (rx || ry) turn(rx * dt * 3, ry * dt * 2, 1); const a = B(0) || B(1), c = B(6) || B(7) || B(2); if (a && !padJ) press.j = true; if (c && !padC) press.c = true; padJ = a; padC = c; jump ||= a; crouch ||= c; const s = B(9); if (s && !padS) state === 'play' ? pause() : begin(); else if (a && press.j && state !== 'play') { press.j = false; begin(); } padS = s; }
@@ -74,8 +84,8 @@ function camera(dt, p) {
 // ---- hra ----
 let hero, last = 0, T = 0, dance = 0, toastT = 0; const say = (t, s = 2.5) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = s; };
 const hud = () => { $('hud').innerHTML = `Hviezdy ${sim.nStars}/${sim.stars.length}<br>Mince ${sim.nCoins}/${sim.coins.length}`; };
-function begin() { if (!hero) return; if (state === 'win') location.reload(); unlock(); state = 'play'; $('menu').hidden = true; $('hud').hidden = $('pause').hidden = false; document.activeElement?.blur(); if (!document.body.classList.contains('touch')) lock(); look.idle = 9; hud(); }
-function pause() { state = 'pause'; $('menu').hidden = false; $('start').textContent = 'Pokračovať'; document.exitPointerLock?.(); }
+function begin() { if (!hero) return; if (state === 'win') location.reload(); unlock(); state = 'play'; $('menu').hidden = true; $('hud').hidden = $('pause').hidden = false; document.activeElement?.blur(); if (!document.body.classList.contains('touch')) lock(); else if (!document.fullscreenElement) try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* iPhone celu obrazovku nema */ } look.idle = 9; hud(); }
+function pause() { state = 'pause'; freeTouch(); $('menu').hidden = false; $('start').textContent = 'Pokračovať'; document.exitPointerLock?.(); }
 $('start').onclick = begin; $('pause').onclick = pause; const mt = () => { $('mute').textContent = isMuted() ? 'zvuk: vyp' : 'zvuk: zap'; }; $('mute').onclick = () => { toggleMute(); mt(); }; mt();
 function events() {
   for (const e of sim.ev) { sfx(e); if (e.t === 'land' && e.v > 7) puff(e.x, e.y, e.z, 6, 2); if (e.t === 'slam') puff(e.x, e.y, e.z, 20, 5); if (e.t === 'jump' || e.t === 'wall' || e.t === 'long') puff(e.x, e.y, e.z, 5, 2); if (e.t === 'coin') puff(e.x, e.y, e.z, 5, 2.5); if (e.t === 'splash') { puff(e.x, SEA, e.z, 26, 7); say('Čľup!', 1); }
@@ -100,7 +110,7 @@ function frame(dt) {
 // Na pomalsom pocitaci sa samo znizi rozlisenie, aby hra ostala plynula.
 let q = 1, slow = 0, cnt = 0;
 function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const pr = Math.min(devicePixelRatio || 1, 1.75) * q; R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 70 : 55; view.off = -1; cam.updateProjectionMatrix(); post.size(w, h, pr); }
-R.setAnimationLoop(t => { const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; frame(dt); if (state === 'play' && dt < 0.05) { slow += dt; if (++cnt === 90) { if (slow / 90 > 0.021 && q > 0.55) { q *= 0.85; size(); } slow = cnt = 0; } } });
+R.setAnimationLoop(t => { const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t; frame(dt); if (state === 'play' && raw < 0.25) { slow += raw; if (++cnt === 60) { if (slow / 60 > 0.021 && q > 0.5) { q *= 0.85; size(); } slow = cnt = 0; } } });
 $('start').disabled = true; $('start').textContent = 'Načítavam…';
 addEventListener('resize', size); size();
 view.x = sim.p.x; view.y = sim.p.y; view.z = sim.p.z;
