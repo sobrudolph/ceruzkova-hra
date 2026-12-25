@@ -2,7 +2,7 @@
 import { ground, SEA, RADIUS, ISLES } from './world.js';
 export const P = { speed: 8, r: 0.5, h: 1.7, grav: 30, coyote: 0.1, buffer: 0.13, jumps: [11.5, 13.5, 17.5] };
 // Skraba: sight = kedy ta zbada, leash = ako daleko od domu ta nahana, reach = dosah packy
-export const E = { hp: 5, mad: 2, r: 0.95, top: 1.55, sight: 11, leash: 26, speed: 6, reach: 2.6, wind: 0.42, dur: 1.05, heart: 0.2 }, HP = 6; // 6 polsrdiecok; heart = z kolkej Skraby vypadne srdiecko (kazda piata)
+export const E = { hp: 5, mad: 2, r: 0.95, top: 1.55, sight: 11, leash: 26, speed: 6, reach: 2.6, wind: 0.42, dur: 1.05, heart: 3 }, HP = 6; // 6 polsrdiecok; heart = z kazdej kolkej porazenej Skraby vypadne srdiecko
 // velka Skraba na konci hry: k = kolkokrat je vacsia
 export const BOSS = { hp: 10, mad: 9, k: 1.8, speed: 4.8 }; // mad = od kolkych zivotov uhyba pred kazdym skokom
 export const MELT = 4; // kolko sekund sa topi snehuliak
@@ -164,7 +164,7 @@ export class Sim {
   foe(e, dt) {
     const p = this.p, go = s => { e.st = s; e.t = 0; }, K = e.k || 1, at = o => ({ x: e.x, y: e.y, z: e.z, id: e.id, big: !!e.boss, ...o }); e.t += dt; e.imm = Math.max(0, e.imm - dt);
     if (e.drop) { let s = null, h = ground(e.x, e.z); for (const b of this.blocks) if (!b.low && over(b, e.x, e.z)) { const t = topAt(b, e.x, e.z); if (t > h && t <= e.y + 0.1) { h = t; s = b; } } e.y -= dt * 13; if (e.y <= h) { e.y = h; e.block = s; e.drop = false; if (e.boss) { go('alert'); this.emit('bossland', at()); } } else if (e.boss) return; }
-    if (e.st === 'dead') { e.sp = 0; if (e.t > 1.1) { e.gone = true; this.emit('poof', at()); if (!e.boss && Math.random() < E.heart) this.hearts.push({ x: e.x, y: e.y + 0.9, z: e.z }); if (e.boss) { this.lvl = 4; this.emit('win', { clock: [...this.clock] }); } } return; }
+    if (e.st === 'dead') { e.sp = 0; if (e.t > 1.1) { e.gone = true; this.emit('poof', at()); if (!e.boss && this.enemies.filter(q => q.gone && !q.boss).length % E.heart === 0) this.hearts.push({ x: e.x, y: e.y + 0.9, z: e.z }); if (e.boss) { this.lvl = 4; this.emit('win', { clock: [...this.clock] }); } } return; }
     const dx = p.x - e.x, dz = p.z - e.z, dy = p.y - e.y, d = hyp(dx, dz), far = hyp(p.x - e.hx, p.z - e.hz), near = d < E.sight && far < E.leash, sees = !p.dead && (e.boss || (near || e.hunt > 0 && this.isle(p.x, p.z) === (e.ice ? 1 : 0)) && Math.abs(dy) < 8); e.hunt = p.dead ? 0 : Math.max(0, (e.hunt || 0) - dt);
     const fw = dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw), sd = dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw); // je dlhsia ako sirsia
     // po troch zasahoch (velka uz po prvom) uhne pred kazdym skokom; trafit sa da, len ked potom lape dych
