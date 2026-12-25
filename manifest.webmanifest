@@ -1,0 +1,11 @@
+{
+  "id": "./", "name": "Ceruzková hra 3D", "short_name": "Ceruzková hra", "lang": "sk",
+  "description": "3D skákačka s krokodílom nakreslená ceruzkou.",
+  "start_url": "./", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
+  "background_color": "#eeeae2", "theme_color": "#eeeae2", "categories": ["games"],
+  "icons": [
+    { "src": "ikony/ikona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikony/ikona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "ikony/ikona-android-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

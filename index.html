@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Ceruzková hra 3D</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="ikony/apple-touch-icon.png"><link rel="icon" type="image/png" href="ikony/favicon.png">
+<meta name="theme-color" content="#eeeae2"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ceruzková hra"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#eeeae2;color:#2a292c;font-family:"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#hud{position:fixed;left:28px;top:22px;font-size:30px;line-height:1.25;pointer-events:none;text-shadow:0 0 6px #eeeae2,0 0 6px #eeeae2}
-#btns{position:fixed;right:26px;top:22px;display:flex;gap:8px}
+#hud{position:fixed;left:calc(28px + env(safe-area-inset-left,0px));top:calc(22px + env(safe-area-inset-top,0px));font-size:30px;line-height:1.25;pointer-events:none;text-shadow:0 0 6px #eeeae2,0 0 6px #eeeae2}
+#btns{position:fixed;right:calc(26px + env(safe-area-inset-right,0px));top:calc(22px + env(safe-area-inset-top,0px));display:flex;gap:8px}
 button{font:inherit;color:inherit;background:#f7f4ee;border:2.5px solid #2a292c;border-radius:14px 10px 16px 9px/10px 15px 9px 14px;padding:8px 16px;font-size:18px;cursor:pointer}button:hover{background:#fff}button:focus-visible{outline:3px solid #d9a400}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:34px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 0 8px #eeeae2,0 0 8px #eeeae2}
 .pane{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:4vw;pointer-events:none}.pane[hidden]{display:none}
 .card{pointer-events:auto;background:#f7f4eeee;border:3px solid #2a292c;border-radius:26px 14px 30px 12px/14px 28px 12px 26px;padding:24px 30px;max-width:460px;max-height:92vh;overflow:auto}
 h1{margin:0 0 6px;font-size:42px;line-height:1.05}p{margin:6px 0 14px;font-size:18px}table{border-spacing:0 5px;font-size:16.5px;margin-bottom:16px}td:first-child{padding-right:16px;white-space:nowrap}#start{font-size:26px;padding:10px 34px}
 body{--b:clamp(88px,15vmin,124px);--s:clamp(124px,22vmin,176px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--d:env(safe-area-inset-bottom,0px);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#ios{margin:12px 0 0!important;font-size:15px!important}
 #touch,.tk{display:none}.touch #touch{display:block}.touch .tk{display:table}.touch .keys{display:none}
 body:has(#menu:not([hidden])) #touch{display:none!important}
 #zone{position:fixed;left:0;top:22%;bottom:0;width:46%;touch-action:none}
@@ -18,7 +21,7 @@ body:has(#menu:not([hidden])) #touch{display:none!important}
 .tb{position:fixed;border-radius:50%;padding:0;opacity:.85;touch-action:none}.tb.on{background:#f3d79a;transform:scale(.94)}.tb:hover{background:#f7f4ee}.tb.on:hover{background:#f3d79a}
 #tj{right:calc(22px + var(--r));bottom:calc(64px + var(--d));width:var(--b);height:var(--b);font-size:20px}#tc{right:calc(32px + var(--b) + var(--r));bottom:calc(24px + var(--d));width:calc(var(--b)*.82);height:calc(var(--b)*.82);font-size:17px}
 @media(max-height:520px){h1{font-size:26px}.card{padding:10px 18px}table{border-spacing:0 1px;margin-bottom:8px}p{margin:2px 0 6px!important}#start{font-size:20px;padding:6px 26px}p,table{font-size:13.5px}#hud{font-size:22px}}
-@media(max-width:600px){#hud{top:64px!important}}
+@media(max-width:600px){#hud{top:calc(64px + env(safe-area-inset-top,0px))!important}}
 </style></head><body>
 <canvas id="c"></canvas><div id="hud" hidden></div><div id="toast" role="status"></div>
 <div id="btns"><button id="mute" aria-label="Zvuk">zvuk</button><button id="pause" hidden>pauza</button></div>
@@ -26,5 +29,5 @@ body:has(#menu:not([hidden])) #touch{display:none!important}
 <div class="pane" id="menu"><div class="card"><h1>Ceruzková hra 3D</h1><p>Skúšobná ukážka. Nájdi <b>5 hviezd</b> kdekoľvek na ostrove.</p>
 <table class="keys"><tr><td>WASD / šípky</td><td>pohyb</td></tr><tr><td>myš</td><td>otáčanie kamery</td></tr><tr><td>medzerník</td><td>skok (3× za sebou v behu = trojskok)</td></tr><tr><td>Shift</td><td>drep, vo vzduchu dupnutie</td></tr><tr><td>beh + Shift + skok</td><td>dlhý skok</td></tr><tr><td>stoj + Shift + skok</td><td>vysoké salto</td></tr><tr><td>skok pri stene</td><td>odraz od steny</td></tr><tr><td>Esc</td><td>pauza (funguje aj gamepad)</td></tr></table>
 <table class="tk"><tr><td>ľavý palec</td><td>pohyb</td></tr><tr><td>ťahanie vpravo</td><td>otáčanie kamery</td></tr><tr><td>skok</td><td>3× za sebou v behu = trojskok</td></tr><tr><td>beh, drep a hneď skok</td><td>dlhý skok</td></tr><tr><td>stoj, drep a hneď skok</td><td>vysoké salto</td></tr><tr><td>drep vo vzduchu</td><td>dupnutie</td></tr><tr><td>skok pri stene</td><td>odraz od steny</td></tr></table>
-<button id="start">Hrať</button></div></div>
-<script src="hra.js"></script></body></html>
+<button id="start">Hrať</button> <button id="install" hidden>Pridať na plochu</button><p id="ios" hidden>Na plochu: v Safari ťukni na <b>Zdieľať</b> a potom <b>Pridať na plochu</b>.</p></div></div>
+<script src="hra.js?v=118524cdb7"></script></body></html>
