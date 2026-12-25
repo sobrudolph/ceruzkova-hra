@@ -36,6 +36,7 @@ export async function loadHero() {
       phase += dt * (sp > 0.4 ? 5 + run * 10 : 0); if (p.on && sp > 1 && Math.floor(phase / Math.PI) !== o) step = true;
       const s = Math.sin(phase), c = Math.cos(phase); let T, spin = 0, lift = 0, tilt = 0;
       if (dance) { const d = Math.sin(t * 9); T = { leftarm: [0, 0, 1.5 + d * 0.3], rightarm: [0, 0, -1.5 + d * 0.3], leftupleg: [-0.2 - d * 0.35], rightupleg: [-0.2 + d * 0.35], leftleg: [0.3], rightleg: [0.3], spine: [0, d * 0.25, 0], head: [-0.1, 0, d * 0.15] }; lift = Math.abs(d) * 0.18; }
+      else if (p.mode === 'ride') { const w = Math.sin(t * 3); T = { leftupleg: [-1.25, 0, 0.75], rightupleg: [-1.25, 0, -0.75], leftleg: [1.1], rightleg: [1.1], leftarm: [-0.75 + w * 0.06, 0, 0.1], rightarm: [-0.75 - w * 0.06, 0, -0.1], leftforearm: [-0.4], rightforearm: [-0.4], spine: [0.15 + w * 0.03], head: [-0.05, w * 0.08, 0] }; }
       else if (!p.on) {
         if (p.mode === 'pound') T = { leftarm: [-0.6, 0, 0.5], rightarm: [-0.6, 0, -0.5], leftupleg: [-1.5], rightupleg: [-1.5], leftleg: [1.7], rightleg: [1.7], spine: [0.3], head: [0.1] };
         else if (p.mode === 'long') { T = { leftarm: [1.1, 0, 0.3], rightarm: [1.1, 0, -0.3], leftupleg: [-0.9], rightupleg: [-0.6], leftleg: [0.5], rightleg: [0.4], spine: [0.2], head: [-0.35] }; tilt = 0.6; }

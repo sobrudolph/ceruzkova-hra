@@ -1,5 +1,5 @@
 // Cista herna logika bez grafiky (da sa testovat v Node).
-import { ground, SEA, RADIUS } from './world.js';
+import { ground, SEA, RADIUS, ISLES } from './world.js';
 export const P = { speed: 8, r: 0.5, h: 1.7, grav: 30, coyote: 0.1, buffer: 0.13, jumps: [11.5, 13.5, 17.5] };
 // Skraba: sight = kedy ta zbada, leash = ako daleko od domu ta nahana, reach = dosah packy
 export const E = { hp: 3, r: 0.95, top: 1.55, sight: 11, leash: 26, speed: 6, reach: 2.6, wind: 0.42, dur: 1.05 }, HP = 10; // 10 polsrdiecok
@@ -20,6 +20,53 @@ export class Sim {
     this.stars = w.stars.map(s => ({ ...s })); this.coins = w.coins.map(s => ({ ...s }));
     this.start = w.start; this.t = 0; this.nStars = 0; this.nCoins = 0; this.ev = []; this.p = { hp: HP, inv: 0, flash: 0 }; this.hearts = []; this.place();
     this.enemies = (w.enemies || []).map((e, i) => ({ hx: e.x, hz: e.z, id: i })); this.enemies.forEach(e => this.home(e));
+    this.pencils = w.pencils || []; this.bird = { st: 'none', t: 0, x: 0, y: 60, z: 0, yaw: 0, pitch: 0, roll: 0, vy: 0, sp: 0, to: 1, at: 0, armed: true };
+  }
+  // ---- Paloma ----
+  left() { return { stars: this.stars.filter(s => !s.ice && !s.got).length, coins: this.coins.filter(c => !c.got).length, cats: this.enemies.filter(e => !e.gone).length }; }
+  isle(x, z) { return ISLES.findIndex(i => hyp(x - i.x, z - i.z) < i.r + 8); }
+  spot(x, z, n, m = 2.8) { // najblizsie volne rovne miesto na ostrove
+    const I = ISLES[n]; for (let r = 0; r < 60; r += 1.5) for (let k = 0, N = r ? Math.ceil(r * 2.2) : 1; k < N; k++) { const a = k / N * 6.283 + r, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (hyp(X - I.x, Z - I.z) > I.r - 10) continue;
+      const g = ground(X, Z); if ([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => Math.abs(ground(X + p, Z + q) - g) > 0.7) || this.blocks.some(b => pen({ ...b, x: b.bx, z: b.bz, w: b.w + Math.abs(b.move?.x || 0) * 2 }, X, Z, m))) continue; return { x: X, y: g, z: Z }; }
+    return { x: I.x, y: ground(I.x, I.z), z: I.z };
+  }
+  glide(to, T, yaw) { const b = this.bird; b.from = [b.x, b.y, b.z, b.yaw]; b.goal = to; b.T = T; b.gy = yaw; b.t = 0; }
+  arrive(n) { // Paloma stoji na ostrove n a krokodil vedla nej (navrat po aktualizacii)
+    const b = this.bird, I = ISLES[n], O = ISLES[1 - n], l = hyp(O.x - I.x, O.z - I.z), s = this.spot(I.x + (O.x - I.x) / l * (I.r - 16), I.z + (O.z - I.z) / l * (I.r - 16), n); Object.assign(b, s, { yaw: Math.atan2(I.x - O.x, I.z - O.z), at: n, vy: 0 }); this.p.mode = 'ride'; this.drop();
+  }
+  drop() { // zosadnutie
+    const b = this.bird, p = this.p; let q = null; for (const s of [1, -1]) for (const f of [0, 1, -1]) { const x = b.x + Math.cos(b.yaw) * 2.3 * s + Math.sin(b.yaw) * f, z = b.z - Math.sin(b.yaw) * 2.3 * s + Math.cos(b.yaw) * f; if (!q && !this.blocks.some(k => pen(k, x, z, 0.6))) q = { x, z }; } q ||= { x: b.x, z: b.z };
+    b.st = 'wait'; b.t = 0; b.armed = false; b.pitch = b.roll = b.sp = b.vy = 0; b.to = 1 - b.at; this.start = { x: q.x, z: q.z, yaw: b.yaw };
+    Object.assign(p, { ...q, y: ground(q.x, q.z), vx: 0, vy: 0, vz: 0, on: true, block: null, sup: null, mode: 'normal', yaw: b.yaw, buf: 0, chain: 0 }); this.emit('landed', { isle: b.at });
+  }
+  low(b) { // najnizsia bezpecna vyska: teren, stromy a plosinky pod Palomou a pred nou
+    let h = SEA + 1; for (const f of [0, 5, 10, 15]) { const x = b.x + Math.sin(b.yaw) * f, z = b.z + Math.cos(b.yaw) * f; h = Math.max(h, ground(x, z)); for (const k of this.blocks) if (Math.abs(k.x - x) < k.w / 2 + 3 && Math.abs(k.z - z) < k.d / 2 + 3) h = Math.max(h, k.y); } return h + 2.6;
+  }
+  dove(dt, inp) {
+    const b = this.bird, p = this.p; b.t += dt; b.flap = (b.flap || 0) + dt;
+    if (b.st === 'none') { const l = this.left(); if (!p.dead && p.on && this.isle(p.x, p.z) === 0 && !l.stars && !l.coins && !l.cats) { const a = p.yaw + 0.7, s = this.spot(p.x + Math.sin(p.yaw) * 7, p.z + Math.cos(p.yaw) * 7, 0); Object.assign(b, { x: s.x + Math.sin(a) * 75, y: 21, z: s.z + Math.cos(a) * 75, yaw: a + Math.PI, st: 'come', at: 0, to: 1, armed: true }); this.glide(s, 5.5, Math.atan2(p.x - s.x, p.z - s.z)); this.emit('paloma'); } return; }
+    if (b.st === 'come' || b.st === 'land') {
+      const u = Math.min(1, b.t / b.T), h = 1 - (1 - u) ** 1.7, v = u * u * (3 - 2 * u), [x, y, z, w] = b.from, ox = b.x, oz = b.z, oy = b.y, g = b.goal; b.x = x + (g.x - x) * h; b.z = z + (g.z - z) * h; b.y = y + (g.y - y) * v;
+      const dx = b.x - ox, dz = b.z - oz; b.sp = hyp(dx, dz) / dt; b.vy = (b.y - oy) / dt; const a = b.st === 'come' && u > 0.75 ? b.gy : hyp(g.x - x, g.z - z) > 3 ? Math.atan2(g.x - x, g.z - z) : w; b.yaw += wrap(a - b.yaw) * Math.min(1, dt * 4); b.roll *= Math.exp(-dt * 4); b.pitch += ((u > 0.7 ? -0.5 : 0.1) - b.pitch) * Math.min(1, dt * 4);
+      if (u >= 1) { b.y = g.y; if (b.st === 'land') this.drop(); else { b.st = 'wait'; b.t = b.pitch = b.sp = b.vy = 0; this.emit('ready'); } }
+    } else if (b.st === 'wait') {
+      const d = hyp(p.x - b.x, p.z - b.z), dy = p.y - b.y; if (d > 3.6) b.armed = true;
+      if (b.armed && !p.dead && d < 1.7 && dy > -1.5 && dy < 3) { b.st = 'fly'; b.t = 0; b.vy = 6; b.sp = 2; b.lost = false; b.yaw0 = Math.atan2(ISLES[b.to].x - b.x, ISLES[b.to].z - b.z); Object.assign(p, { mode: 'ride', on: false, block: null, sup: null, wallT: 0, lock: 0, buf: 0, coy: 0, inv: 0, flash: 0 }); this.emit('mount', { isle: b.to }); }
+      else if (!p.dead && dy < 2 && dy > -1.6) { const n = pen({ x: b.x, z: b.z, w: 2.2, round: true }, p.x, p.z, 0.45); if (n) this.bump(n, false); }
+    }
+    if (b.st === 'fly') {
+      const I = ISLES[b.to], O = ISLES[1 - b.to], tx = I.x - b.x, tz = I.z - b.z, d = hyp(tx, tz), aim = Math.atan2(tx, tz), L = hyp(I.x - O.x, I.z - O.z), k = Math.max(0, Math.min(1, ((b.x - O.x) * (I.x - O.x) + (b.z - O.z) * (I.z - O.z)) / L / L)), off = hyp(b.x - O.x - (I.x - O.x) * k, b.z - O.z - (I.z - O.z) * k);
+      if (off > 95 && !b.lost) { b.lost = true; this.emit('lost'); } if (off < 70) b.lost = false; // privelmi daleko sa sama vrati
+      const ml = hyp(inp.mx || 0, inp.mz || 0); let want = b.t < 1.6 ? b.yaw0 : b.lost ? aim : ml > 0.2 ? Math.atan2(inp.mx, inp.mz) : b.yaw, w = Math.max(-1.5, Math.min(1.5, wrap(want - b.yaw) * 2.5)); b.w = (b.w || 0) + (w - (b.w || 0)) * Math.min(1, dt * 5); b.yaw = wrap(b.yaw + b.w * dt); b.roll += (-b.w * 0.42 - b.roll) * Math.min(1, dt * 5);
+      b.sp += (15 - b.sp) * Math.min(1, dt * 1.2); const ox = b.x, oz = b.z; b.x += Math.sin(b.yaw) * b.sp * dt; b.z += Math.cos(b.yaw) * b.sp * dt;
+      for (const q of this.pencils) { const n = pen({ x: q.x, z: q.z, w: 6, round: true }, b.x, b.z, 4 + b.y * 0.12); if (n && b.y < q.L + 4) { b.x += n[0] * n[2]; b.z += n[1] * n[2]; } }
+      const low = this.low(b), v = inp.jump ? 8 : inp.crouch ? -8 : b.y < Math.min(13, 4 + b.t * 5) && b.t < 4 ? 5 : 0; b.vy += (v - b.vy) * Math.min(1, dt * 3.5); if (b.y < low) b.vy = Math.max(b.vy, Math.min(14, (low - b.y) * 4)); if (b.y > 36) b.vy = Math.min(b.vy, -2);
+      b.y += b.vy * dt; b.pitch += (-b.vy * 0.045 - b.pitch) * Math.min(1, dt * 5);
+      Object.assign(p, { vx: (b.x - ox) / dt, vz: (b.z - oz) / dt, vy: b.vy });
+      const n = ISLES.findIndex(i => hyp(b.x - i.x, b.z - i.z) < i.r - 9), down = b.t > 3 && n >= 0 && (n === b.to && d < I.r - 12 || inp.crouch && b.y < low + 0.6);
+      if (down) { b.st = 'land'; b.at = n; const s = this.spot(b.x + Math.sin(b.yaw) * 9, b.z + Math.cos(b.yaw) * 9, n); this.glide(s, Math.max(1.8, hyp(s.x - b.x, s.y - b.y, s.z - b.z) / 9), b.yaw); this.emit('landing', { isle: n }); }
+    }
+    if (p.mode === 'ride') { p.yaw = b.yaw; p.x = b.x; p.z = b.z; p.y = b.y + 1.5; }
   }
   place() { const s = this.start; Object.assign(this.p, { x: s.x, y: ground(s.x, s.z), z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, on: true, block: null, coy: 0, buf: 0, chain: 0, chainT: 0, mode: 'normal', wall: null, wallT: 0, lock: 0, dead: 0, pound: 0 }); }
   home(e) { Object.assign(e, { x: e.hx, z: e.hz, y: ground(e.hx, e.hz), yaw: e.id * 2, st: 'idle', t: 0, hp: E.hp, imm: 0, sp: 0, side: 0, wait: 1, tx: e.hx, tz: e.hz, gone: false, block: null, j: null, drop: false, stuck: 0, think: 0, vy: 0, go: 0 }); }
@@ -127,7 +174,7 @@ export class Sim {
   step(dt, inp) {
     const p = this.p; this.t += dt;
     for (const b of this.blocks) if (b.move) { const k = Math.sin(this.t * 2 * Math.PI / b.move.per), x = b.bx + b.move.x * k, y = b.by + b.move.y * k, z = b.bz + b.move.z * k; b.dx = x - b.x; b.dy = y - b.y; b.dz = z - b.z; b.x = x; b.y = y; b.z = z; }
-    this.foes(dt);
+    this.foes(dt); this.dove(dt, inp); if (p.mode === 'ride') { p.dead = 0; return; }
     if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) { if (p.hp <= 0) { p.hp = HP; for (const e of this.enemies) if (!e.gone) this.home(e); } p.inv = p.flash = 1.5; this.place(); this.emit('respawn'); } return; }
     if (p.on && p.block) { p.x += p.block.dx; p.z += p.block.dz; p.y = topAt(p.block, p.x, p.z); }
     if (p.on) p.sup = p.block;

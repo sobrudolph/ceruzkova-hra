@@ -1,5 +1,6 @@
 // Ceruzkovy vzhlad: srafovanie na povrchoch + ceruzkove obrysy cez celu obrazovku.
 import * as THREE from 'three';
+import { ICE, RADIUS } from './world.js';
 export const uni = { uHatch: { value: null }, uTime: { value: 0 } };
 function strokes(size, n, a, len, wid, seed) { // opakovatelna textura tahov ceruzky
   let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -29,7 +30,7 @@ export function pencil(tone = 0.8, o = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni, { uTone: { value: tone }, uScale: { value: o.scale || 0.28 }, uTint: { value: tint }, uFill: { value: o.tint ? 0.75 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vHP; varying vec3 vHN;${o.wave ? WAVE : ''}`)
-      .replace('#include <beginnormal_vertex>', o.wave ? 'vec3 wq = wv(position.xz); vec3 objectNormal = normalize(vec3(-wq.y * 1.6, 1., -wq.z * 1.6));' : '#include <beginnormal_vertex>')
+      .replace('#include <beginnormal_vertex>', o.wave ? 'vec3 wq = wv((modelMatrix * vec4(position, 1.)).xz); vec3 objectNormal = normalize(vec3(-wq.y * 1.6, 1., -wq.z * 1.6));' : '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${o.wave ? 'transformed.y += wq.x; vCr = wq.x; vSl = dot(wq.yz, vec2(.9, .43));' : ''}
         { vec4 hp = vec4(transformed, 1.); vec3 hn = objectNormal;
@@ -47,10 +48,10 @@ export function pencil(tone = 0.8, o = {}) {
         float dark = 1. - (${o.map ? 'smoothstep(.12,.82,alg)' : 'uTone'}) * mix(${o.map ? '.72' : '.5'}, 1., lit);
         float ink = (1.-h.r) * smoothstep(.02, .45, dark) + (1.-h.g) * smoothstep(.36, .72, dark) + (1.-h.b) * smoothstep(.62, .95, dark);
         ink = clamp(ink * ${o.map ? '.55' : '.95'} + dark * ${o.map ? '.6' : '.3'}, 0., 1.);
-        ${o.wave ? `{ vec2 wp = vHP.xz + uTime * vec2(.35, .2); float n = h.a, r = length(wp), far = smoothstep(130., 60., r);
+        ${o.wave ? `{ vec2 wp = vHP.xz + uTime * vec2(.35, .2); vec2 w2 = wp - vec2(${ICE.x}., ${ICE.z}.); float n = h.a, r1 = length(wp) - ${RADIUS - 0.5}, r2 = length(w2) - ${ICE.r - 0.5}, far = smoothstep(125., 55., distance(wp, cameraPosition.xz)); if (r2 < r1) wp = w2;
           float crest = smoothstep(.22, .46, vCr + (h.r - .5) * .16); ink *= 1. - crest * .8; ink = min(1., ink * (1. + .5 * smoothstep(.02, .2, vSl))); // biele hrebene
           float ln = abs(vCr - .2 + (h.g - .5) * .1); ink = max(ink, (1. - smoothstep(.01, .06, ln)) * .7 * far * smoothstep(.0, .12, vSl) * step(.25, h.b)); // ciara pod hrebenom
-          float s = r - 57.5 + sin(atan(wp.y, wp.x) * 9.) * .5 + (h.r - .5) * .5, f = fract(s / 2.2 + uTime * .28); // pena ide k brehu
+          float s = min(r1, r2) + sin(atan(wp.y, wp.x) * 9.) * .5 + (h.r - .5) * .5, f = fract(s / 2.2 + uTime * .28); // pena ide k brehu
           float near = smoothstep(7.5, 1.5, s); ink *= 1. - near * smoothstep(.55, .95, f) * .9; ink = max(ink, near * (1. - smoothstep(.02, .07, abs(f - .5))) * .7); }` : ''}
         vec3 paper = vec3(.93, .915, .885);
         vec3 col = mix(paper, uTint, uFill * (.55 + .45 * (1.-h.b)));
@@ -63,9 +64,9 @@ export function pencil(tone = 0.8, o = {}) {
 export class Post { // obrysy z hlbky, papier, roztrasene ciary
   constructor(r) {
     this.r = r; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
-    this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, uHatch: uni.uHatch, res: { value: new THREE.Vector2() }, px: { value: 1 }, t: { value: 0 }, nf: { value: new THREE.Vector2() }, dir: { value: new THREE.Matrix4() } },
+    this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, uHatch: uni.uHatch, res: { value: new THREE.Vector2() }, px: { value: 1 }, t: { value: 0 }, nf: { value: new THREE.Vector2() }, dir: { value: new THREE.Matrix4() }, sunD: { value: new THREE.Vector3(Math.sin(0.93), 0.27, Math.cos(0.93)).normalize() }, sn: { value: 0 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `varying vec2 v; uniform sampler2D tC, tD, uHatch; uniform vec2 res, nf; uniform float px, t; uniform mat4 dir;
+      fragmentShader: `varying vec2 v; uniform sampler2D tC, tD, uHatch; uniform vec2 res, nf; uniform float px, t; uniform mat4 dir; uniform vec3 sunD; uniform float sn;
       float iz(vec2 u){ float d = texture2D(tD, u).r; return (1. - d * (nf.y - nf.x) / nf.y) / nf.x; } // 1/z: na rovine je linearne
       float edge(vec2 u, float w){ vec2 e = w * px / res; float c = iz(u), k = 0.;
         k = max(k, abs(iz(u+vec2(e.x,0.)) + iz(u-vec2(e.x,0.)) - 2.*c)); k = max(k, abs(iz(u+vec2(0.,e.y)) + iz(u-vec2(0.,e.y)) - 2.*c));
@@ -77,7 +78,12 @@ export class Post { // obrysy z hlbky, papier, roztrasene ciary
         vec2 u = v + n1 * 2.2 * px / res; float d = texture2D(tD, v).r;
         vec3 paper = vec3(.93,.915,.885); vec3 c = texture2D(tC, v).rgb;
         vec4 far = dir * vec4(v * 2. - 1., 1., 1.); vec3 w = normalize(far.xyz / far.w);
-        if (d >= .99999) { vec2 s = vec2(atan(w.x, w.z) * 1.6, w.y * 1.8); vec4 h = texture2D(uHatch, s * .9); c = paper - (1.-h.b) * .3 * smoothstep(.12, .75, w.y); }
+        if (d >= .99999) { vec2 s = vec2(atan(w.x, w.z) * 1.6, w.y * 1.8); vec4 h = texture2D(uHatch, s * .9); c = paper - (1.-h.b) * .3 * smoothstep(.12, .75, w.y);
+          // slnko nakreslene zltou pastelkou
+          vec3 sx = normalize(cross(sunD, vec3(0.,1.,0.))), sy = cross(sx, sunD); vec2 p = vec2(dot(w, sx), dot(w, sy)) / max(dot(w, sunD), .05); p += (texture2D(uHatch, p * .9 + f * .13).rg - .5) * .006; float r = length(p), a = atan(p.y, p.x), up = step(.2, dot(w, sunD)) * (1. - sn);
+          float disc = smoothstep(.088, .084, r), ring = smoothstep(.0045, .0015, abs(r - .086)), k = a * 14. / 6.2832, ray = step(.115, r) * step(r, .165 + .045 * step(.5, fract(k * .5))) * smoothstep(.0062, .0035, abs(fract(k) - .5) * 6.2832 / 14. * r); vec4 g = texture2D(uHatch, p * 2.4);
+          c = mix(c, vec3(.96,.72,.05), disc * up * (.62 + .38 * (1.-g.r))); c = mix(c, vec3(.93,.66,.02), ray * up * .95); c = mix(c, vec3(.16,.15,.15), ring * up * .85);
+          c -= sn * (.1 + .16 * (1.-h.r) * smoothstep(-.05, .5, w.y)); }
         float z = 1. / max(iz(v), .004), fade = smoothstep(120., 45., z);
         float e = smoothstep(.007, .03, edge(u, 1.3)) , e2 = smoothstep(.02, .09, edge(v + n2 * 4.5 * px / res, 1.));
         float grain = texture2D(uHatch, q / 512.).a;
